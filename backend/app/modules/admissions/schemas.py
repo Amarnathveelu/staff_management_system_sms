@@ -9,9 +9,18 @@ class EnquiryCreate(BaseModel):
     full_name: str
     email: EmailStr
     phone: str
+    dob: Optional[str] = None
     college_or_company: Optional[str] = None
     degree_qualification: Optional[str] = None
+    department: Optional[str] = None
     graduation_year: Optional[str] = None
+    experience: Optional[str] = None
+    address: Optional[str] = None
+    start_date: Optional[str] = None
+    end_month: Optional[str] = None
+    aadhaar_card_url: Optional[str] = None
+    student_id_proof_url: Optional[str] = None
+    passport_photo_url: Optional[str] = None
     preferred_mode: Optional[str] = "Offline Classroom"
     preferred_timing: Optional[str] = "Morning"
     message: Optional[str] = None
@@ -65,7 +74,11 @@ class AdmissionEnquiryOut(BaseModel):
     phone: str
     college_or_company: Optional[str] = None
     degree_qualification: Optional[str] = None
+    department: Optional[str] = None
     graduation_year: Optional[str] = None
+    experience: Optional[str] = None
+    start_date: Optional[str] = None
+    end_month: Optional[str] = None
     preferred_mode: Optional[str] = None
     preferred_timing: Optional[str] = None
     message: Optional[str] = None

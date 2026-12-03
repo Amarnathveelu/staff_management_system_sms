@@ -147,6 +147,13 @@ def assign_to_batch(
 
     student_ids = body.get("student_ids") or []
     intern_ids = body.get("intern_ids") or []
+    venue = body.get("venue")
+    if venue is not None and venue != "":
+        allowed_venues = {"Zhahi", "LD", "MR"}
+        if venue not in allowed_venues:
+            raise HTTPException(status_code=400, detail="Invalid venue. Must be one of: Zhahi, LD, MR")
+    else:
+        venue = None
 
     existing_student_ids = {s.id for s in batch.students}
     s_count = 0
@@ -172,14 +179,17 @@ def assign_to_batch(
         intern = db.query(Intern).filter(Intern.id == iid).first()
         if intern:
             intern.batch_id = batch.id
+            if venue is not None:
+                intern.venue = venue
             i_count += 1
 
     db.commit()
     return {
-        "message": f"Assigned {s_count} student(s) and {i_count} intern(s) to {batch.name}",
+        "message": f"Assigned {s_count} student(s) and {i_count} intern(s) to {batch.name}" + (f" (Venue: {venue})" if venue else ""),
         "student_count": s_count,
         "intern_count": i_count,
         "batch_name": batch.name,
+        "venue": venue,
     }
 
 

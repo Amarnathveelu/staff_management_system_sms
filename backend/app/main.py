@@ -23,11 +23,13 @@ import app.modules.batches.models_report
 import app.modules.students.models_portal
 import app.modules.internships.models
 import app.modules.admissions.models
+import app.modules.counseling.models
 import app.modules.placements.models
 import app.modules.recordings.models
 
 # Routers
 from app.modules.auth.router import router as auth_router
+from app.modules.auth.hr_router import router as hr_router
 from app.modules.students.router import router as students_router
 from app.modules.students.router_fee import router as fee_router
 from app.modules.students.router_leave import router as leave_router
@@ -45,6 +47,7 @@ from app.modules.notifications.router import router as notifications_router
 from app.modules.internships.router import router as internships_router
 from app.modules.internships.router_portal import router as intern_portal_router
 from app.modules.admissions.router import router as admissions_router
+from app.modules.counseling.router import router as counseling_router
 from app.modules.placements.router import router as placements_router
 from app.modules.approvals.router import router as approvals_router
 from app.modules.recordings.router import router as recordings_router
@@ -83,6 +86,7 @@ async def add_no_cache_headers(request, call_next):
 
 # Register all routers
 app.include_router(auth_router,            prefix=f"{settings.API_V1_STR}/auth",            tags=["auth"])
+app.include_router(hr_router,              prefix=f"{settings.API_V1_STR}/hr",              tags=["hr"])
 app.include_router(students_router,        prefix=f"{settings.API_V1_STR}/students",        tags=["students"])
 app.include_router(fee_router,             prefix=f"{settings.API_V1_STR}/fees",            tags=["fees"])
 app.include_router(leave_router,           prefix=f"{settings.API_V1_STR}/leaves",          tags=["leaves"])
@@ -100,6 +104,7 @@ app.include_router(student_portal_router,   prefix=f"{settings.API_V1_STR}/stude
 app.include_router(internships_router,      prefix=f"{settings.API_V1_STR}/internships",    tags=["internships-management"])
 app.include_router(intern_portal_router,    prefix=f"{settings.API_V1_STR}/intern-portal",  tags=["intern-portal"])
 app.include_router(admissions_router,       prefix=f"{settings.API_V1_STR}/admissions",     tags=["admissions"])
+app.include_router(counseling_router,       prefix=f"{settings.API_V1_STR}/counseling",     tags=["counseling"])
 app.include_router(placements_router,       prefix=f"{settings.API_V1_STR}/placements",     tags=["placements"])
 app.include_router(approvals_router,        prefix=f"{settings.API_V1_STR}/approvals",      tags=["approvals"])
 app.include_router(recordings_router,       prefix=f"{settings.API_V1_STR}/recordings",     tags=["recordings"])

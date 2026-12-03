@@ -15,6 +15,7 @@ from app.modules.batches.models import Batch, batch_student
 from app.modules.batches.models_schedule import BatchSchedule
 from app.modules.attendance.models import Attendance
 from app.modules.notifications.models import Notification
+from app.modules.counseling.models import CounselingEnquiry
 
 from app.core.security import get_password_hash
 from app.core.config import settings

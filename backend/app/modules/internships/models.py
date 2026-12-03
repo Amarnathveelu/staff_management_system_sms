@@ -35,6 +35,7 @@ class Intern(Base):
     mobile_no = Column(String, nullable=True)
     department = Column(String, nullable=True)
     mode = Column(String, default="Training mode", nullable=True)  # Training mode, Guided mode, Work mode
+    venue = Column(String, nullable=True)  # Zhahi, LD, MR
     batch_id = Column(Uuid(as_uuid=True), ForeignKey("batches.id"), nullable=True)
     start_date = Column(Date, nullable=False)
     end_date = Column(Date, nullable=False)

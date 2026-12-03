@@ -11,6 +11,7 @@ from sqlalchemy import desc
 
 from app.db.database import get_db
 from app.core import security
+from app.core.email import send_realtime_email
 from app.api.dependencies import get_current_user, require_roles
 from app.modules.auth.models import User, Role
 from app.modules.students.models import Student
@@ -30,14 +31,19 @@ os.makedirs(UPLOADS_DIR, exist_ok=True)
 @router.post("/upload-file")
 async def upload_admission_document(file: UploadFile = File(...)):
     """
-    Public file upload for payment screenshots, ID proof, Aadhaar, photo.
+    Public file upload for payment screenshots, ID proof, Aadhaar, photo (Max 10 MB).
     """
-    ext = os.path.splitext(file.filename)[1].lower() or ".jpg"
+    max_bytes = 10 * 1024 * 1024
+    content = await file.read()
+    if len(content) > max_bytes:
+        raise HTTPException(status_code=400, detail="File size exceeds 10 MB limit.")
+
+    ext = os.path.splitext(file.filename or "")[1].lower() or ".jpg"
     safe_filename = f"admission_{int(time.time())}_{uuid.uuid4().hex[:8]}{ext}"
     target_path = os.path.join(UPLOADS_DIR, safe_filename)
 
     with open(target_path, "wb") as buffer:
-        shutil.copyfileobj(file.file, buffer)
+        buffer.write(content)
 
     return {
         "file_url": f"http://localhost:8000/uploads/{safe_filename}",
@@ -66,9 +72,18 @@ def submit_admission_enquiry(
         full_name=enquiry_in.full_name,
         email=enquiry_in.email,
         phone=enquiry_in.phone,
+        dob=enquiry_in.dob,
         college_or_company=enquiry_in.college_or_company,
         degree_qualification=enquiry_in.degree_qualification,
+        department=enquiry_in.department,
         graduation_year=enquiry_in.graduation_year,
+        experience=enquiry_in.experience,
+        address=enquiry_in.address,
+        start_date=enquiry_in.start_date,
+        end_month=enquiry_in.end_month,
+        aadhaar_card_url=enquiry_in.aadhaar_card_url,
+        student_id_proof_url=enquiry_in.student_id_proof_url,
+        passport_photo_url=enquiry_in.passport_photo_url,
         preferred_mode=enquiry_in.preferred_mode,
         preferred_timing=enquiry_in.preferred_timing,
         message=enquiry_in.message,
@@ -92,16 +107,18 @@ def submit_admission_enquiry(
         f"Zhahi Tech Training, Bungalowmedu, Theni"
     )
 
+    ack_subject = f"Enquiry Acknowledgment – Zhahi Tech Training ({enquiry.enquiry_no})"
     email_log = models.AdmissionEmailLog(
         enquiry_id=enquiry.id,
         recipient_email=enquiry.email,
-        subject=f"Enquiry Acknowledgment – Zhahi Tech Training ({enquiry.enquiry_no})",
+        subject=ack_subject,
         email_type="ENQUIRY_ACK",
         body_text=ack_body,
     )
     db.add(email_log)
     db.commit()
     db.refresh(enquiry)
+    send_realtime_email(enquiry.email, ack_subject, ack_body)
 
     # Notify Admins of the new registration enquiry
     from app.modules.notifications.services import notify_admins
@@ -140,17 +157,26 @@ def submit_completed_registration(
     if not enquiry:
         raise HTTPException(status_code=404, detail="Invalid admission link")
 
-    enquiry.dob = reg_in.dob
-    enquiry.gender = reg_in.gender
-    enquiry.address = reg_in.address
-    enquiry.guardian_name = reg_in.guardian_name
-    enquiry.guardian_phone = reg_in.guardian_phone
+    if reg_in.dob is not None:
+        enquiry.dob = reg_in.dob
+    if reg_in.gender is not None:
+        enquiry.gender = reg_in.gender
+    if reg_in.address is not None:
+        enquiry.address = reg_in.address
+    if reg_in.guardian_name is not None:
+        enquiry.guardian_name = reg_in.guardian_name
+    if reg_in.guardian_phone is not None:
+        enquiry.guardian_phone = reg_in.guardian_phone
     enquiry.payment_method = reg_in.payment_method
     enquiry.payment_utr_ref = reg_in.payment_utr_ref
-    enquiry.payment_screenshot_url = reg_in.payment_screenshot_url
-    enquiry.aadhaar_card_url = reg_in.aadhaar_card_url
-    enquiry.student_id_proof_url = reg_in.student_id_proof_url
-    enquiry.passport_photo_url = reg_in.passport_photo_url
+    if reg_in.payment_screenshot_url:
+        enquiry.payment_screenshot_url = reg_in.payment_screenshot_url
+    if reg_in.aadhaar_card_url:
+        enquiry.aadhaar_card_url = reg_in.aadhaar_card_url
+    if reg_in.student_id_proof_url:
+        enquiry.student_id_proof_url = reg_in.student_id_proof_url
+    if reg_in.passport_photo_url:
+        enquiry.passport_photo_url = reg_in.passport_photo_url
     enquiry.submitted_documents_at = datetime.utcnow()
     enquiry.status = "PAYMENT_SUBMITTED"
 
@@ -165,16 +191,18 @@ def submit_completed_registration(
         f"Thank you for choosing Zhahi Tech Training!\n"
         f"Admissions Desk | +91 81229 75751"
     )
+    sub_subject = f"Payment Proof Received for Review – Zhahi Tech ({enquiry.enquiry_no})"
     email_log = models.AdmissionEmailLog(
         enquiry_id=enquiry.id,
         recipient_email=enquiry.email,
-        subject=f"Payment Proof Received for Review – Zhahi Tech ({enquiry.enquiry_no})",
+        subject=sub_subject,
         email_type="PAYMENT_RECEIVED",
         body_text=sub_body,
     )
     db.add(email_log)
     db.commit()
     db.refresh(enquiry)
+    send_realtime_email(enquiry.email, sub_subject, sub_body)
 
     # Notify Admins of payment submission
     from app.modules.notifications.services import notify_admins
@@ -287,16 +315,18 @@ def approve_enquiry_and_send_payment(
         f"Phone: +91 81229 75751 | Email: info@zhahi.in"
     )
 
+    app_subject = f"Admission Approved! Fee Details & Registration Link – Zhahi Tech ({enquiry.enquiry_no})"
     email_log = models.AdmissionEmailLog(
         enquiry_id=enquiry.id,
         recipient_email=enquiry.email,
-        subject=f"Admission Approved! Fee Details & Registration Link – Zhahi Tech ({enquiry.enquiry_no})",
+        subject=app_subject,
         email_type="PAYMENT_LINK_APPROVAL",
         body_text=approval_body,
     )
     db.add(email_log)
     db.commit()
     db.refresh(enquiry)
+    send_realtime_email(enquiry.email, app_subject, approval_body)
 
     return enquiry
 
@@ -315,6 +345,13 @@ def provision_student_or_intern_account(
     enquiry = db.query(models.AdmissionEnquiry).filter(models.AdmissionEnquiry.id == enquiry_id).first()
     if not enquiry:
         raise HTTPException(status_code=404, detail="Enquiry not found")
+    if enquiry.status == "ENROLLED_ACTIVE":
+        raise HTTPException(status_code=400, detail="Portal credentials have already been generated for this applicant.")
+    if enquiry.status != "PAYMENT_SUBMITTED":
+        raise HTTPException(
+            status_code=400,
+            detail="Payment must be submitted by the applicant and verified by Admin before generating Student/Intern ID and password."
+        )
 
     username = (data.username or enquiry.email).strip().lower()
     raw_password = (data.password or f"Zhahi@{int(time.time()) % 10000:04d}").strip()
@@ -394,16 +431,24 @@ def provision_student_or_intern_account(
             # Find or default program
             prog = db.query(InternshipProgram).filter(InternshipProgram.title.ilike(f"%{enquiry.course_or_program}%")).first()
 
+            # Parse internship start_date safely if provided
+            parsed_start = datetime.utcnow().date()
+            if enquiry.start_date:
+                try:
+                    parsed_start = datetime.strptime(enquiry.start_date, "%Y-%m-%d").date()
+                except Exception:
+                    pass
+
             intern = Intern(
                 user_id=user.id,
                 intern_id=intern_code,
                 name=enquiry.full_name,
                 email=enquiry.email,
                 mobile_no=enquiry.phone,
-                department=enquiry.course_or_program,
+                department=enquiry.department or enquiry.course_or_program,
                 program_id=prog.id if prog else None,
-                start_date=datetime.utcnow().date(),
-                end_date=(datetime.utcnow() + timedelta(days=90)).date(),
+                start_date=parsed_start,
+                end_date=(parsed_start + timedelta(days=90)),
                 status="ACTIVE"
             )
             db.add(intern)
@@ -442,16 +487,18 @@ def provision_student_or_intern_account(
         f"Bungalowmedu, Theni, Tamil Nadu 625531"
     )
 
+    welcome_subject = f"Welcome to Zhahi Tech Training! Your {portal_name} Credentials ({enquiry.enquiry_no})"
     email_log = models.AdmissionEmailLog(
         enquiry_id=enquiry.id,
         recipient_email=enquiry.email,
-        subject=f"Welcome to Zhahi Tech Training! Your {portal_name} Credentials ({enquiry.enquiry_no})",
+        subject=welcome_subject,
         email_type="CREDENTIALS_PROVISIONED",
         body_text=welcome_body,
     )
     db.add(email_log)
     db.commit()
     db.refresh(enquiry)
+    send_realtime_email(enquiry.email, welcome_subject, welcome_body)
 
     # Notify Admins of finalized provisioning
     from app.modules.notifications.services import notify_admins

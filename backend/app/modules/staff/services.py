@@ -116,14 +116,26 @@ def delete_staff(db: Session, staff_id) -> bool:
         return False
 
     from app.modules.batches.models import Batch
-    from app.modules.internships.models import Intern
+    from app.modules.batches.models_report import BatchDailyReport
+    from app.modules.batches.models_schedule import BatchSchedule
+    from app.modules.internships.models import (
+        Intern,
+        InternEvaluation,
+        InternMeeting,
+        InternProject,
+    )
     from app.modules.staff.models_attendance import StaffAttendance, StaffPreference
     from app.modules.staff.models_task import Task
     from app.modules.students.models_portal import CourseMaterial, StudentAssignment
 
     # Safely disassociate or clean up dependent records
     db.query(Batch).filter(Batch.staff_id == staff.id).update({Batch.staff_id: None})
+    db.query(BatchDailyReport).filter(BatchDailyReport.staff_id == staff.id).delete()
+    db.query(BatchSchedule).filter(BatchSchedule.staff_id == staff.id).update({BatchSchedule.staff_id: None})
     db.query(Intern).filter(Intern.mentor_id == staff.id).update({Intern.mentor_id: None})
+    db.query(InternProject).filter(InternProject.reviewed_by == staff.id).update({InternProject.reviewed_by: None})
+    db.query(InternEvaluation).filter(InternEvaluation.mentor_id == staff.id).update({InternEvaluation.mentor_id: None})
+    db.query(InternMeeting).filter(InternMeeting.mentor_id == staff.id).update({InternMeeting.mentor_id: None})
     db.query(CourseMaterial).filter(CourseMaterial.uploaded_by_id == staff.id).update({CourseMaterial.uploaded_by_id: None})
     db.query(StudentAssignment).filter(StudentAssignment.created_by_id == staff.id).update({StudentAssignment.created_by_id: None})
     db.query(StaffAttendance).filter(StaffAttendance.staff_id == staff.id).delete()

@@ -1,6 +1,9 @@
 import json
 import re
-import google.generativeai as genai
+try:
+    import google.generativeai as genai
+except Exception:
+    genai = None
 from sqlalchemy.orm import Session
 from datetime import date, datetime, timedelta
 from sqlalchemy import func

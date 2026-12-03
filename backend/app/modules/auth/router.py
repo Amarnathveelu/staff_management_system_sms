@@ -8,7 +8,7 @@ from app.db.database import get_db
 from app.core.config import settings
 from app.core import security
 from app.modules.auth import models, schemas, services
-from app.api.dependencies import get_current_user
+from app.api.dependencies import get_current_user, require_permissions
 
 router = APIRouter()
 
@@ -51,9 +51,10 @@ def create_user(
     *,
     db: Session = Depends(get_db),
     user_in: schemas.UserCreate,
+    current_user: models.User = Depends(require_permissions(["*"])),
 ):
     """
-    Create new user.
+    Create new user (Admin only).
     """
     user = services.get_user_by_email(db, email=user_in.email)
     if user:
@@ -69,9 +70,10 @@ def read_users(
     db: Session = Depends(get_db),
     skip: int = 0,
     limit: int = 100,
+    current_user: models.User = Depends(require_permissions(["*"])),
 ):
     """
-    Retrieve users.
+    Retrieve users (Admin only).
     """
     return services.get_users(db, skip=skip, limit=limit)
 

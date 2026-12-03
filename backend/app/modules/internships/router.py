@@ -171,6 +171,7 @@ def get_all_interns(
             "mobile_no": i.mobile_no,
             "department": i.department,
             "mode": i.mode or "Training mode",
+            "venue": i.venue,
             "batch_id": str(i.batch_id) if i.batch_id else None,
             "batch_name": i.batch.name if i.batch else None,
             "program_title": i.program.title if i.program else "General Internship",
@@ -291,6 +292,8 @@ def update_intern(
         intern.department = data["department"]
     if "mode" in data and data["mode"]:
         intern.mode = data["mode"]
+    if "venue" in data:
+        intern.venue = data["venue"] or None
     if "batch_id" in data:
         if data["batch_id"]:
             try:
