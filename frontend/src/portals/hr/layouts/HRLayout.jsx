@@ -11,11 +11,13 @@ import {
     Lock,
     LogOut,
     Menu,
-    Video
+    Video,
+    PhoneCall
 } from 'lucide-react';
 
 const hrNavItems = [
     { text: 'Placement Hub', icon: Briefcase, path: '/hr/placements' },
+    { text: 'Counseling', icon: PhoneCall, path: '/hr/counseling' },
     { text: 'Recorded Classes', icon: Video, path: '/hr/recordings' },
     { text: 'Job Drives', icon: Megaphone, path: '/hr/jobs' },
     { text: 'Applicants Pipeline', icon: Users, path: '/hr/applicants' },
@@ -153,7 +155,7 @@ const HRLayout = ({ children }) => {
     );
 
     return (
-        <div className="flex h-screen bg-[#F8FAFC] overflow-hidden font-sans">
+        <div className="flex h-dvh bg-[#F8FAFC] overflow-hidden font-sans">
             {/* Desktop Sidebar */}
             <aside className="hidden lg:flex w-64 flex-col flex-shrink-0 shadow-lg z-20">
                 {renderSidebarContent()}
@@ -172,20 +174,20 @@ const HRLayout = ({ children }) => {
             {/* Main Content Area */}
             <div className="flex-1 flex flex-col overflow-hidden min-w-0">
                 {/* Header */}
-                <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-4 sm:px-6 flex-shrink-0 z-10 shadow-xs">
-                    <div className="flex items-center gap-3">
+                <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between gap-3 px-4 sm:px-6 flex-shrink-0 z-30 relative shadow-xs">
+                    <div className="flex items-center gap-3 min-w-0">
                         <button
                             onClick={() => setSidebarOpen(true)}
-                            className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer"
+                            className="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100 cursor-pointer shrink-0"
                         >
                             <Menu className="w-5 h-5" />
                         </button>
-                        <div>
+                        <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-900 border border-blue-200">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-900 border border-blue-200 shrink-0">
                                     HR Portal
                                 </span>
-                                <h1 className="text-slate-800 font-bold text-sm sm:text-base">
+                                <h1 className="text-slate-800 font-bold text-sm sm:text-base truncate">
                                     Zhahi Placements &amp; Career Cell
                                 </h1>
                             </div>

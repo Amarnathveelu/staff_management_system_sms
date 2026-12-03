@@ -34,6 +34,11 @@ const CompleteRegistration = () => {
             try {
                 const res = await api.get(`/admissions/verify-token/${token}`);
                 setEnquiry(res.data);
+                if (res.data.dob) setDob(res.data.dob);
+                if (res.data.address) setAddress(res.data.address);
+                if (res.data.aadhaar_card_url) setAadhaarCard(res.data.aadhaar_card_url);
+                if (res.data.student_id_proof_url) setStudentProof(res.data.student_id_proof_url);
+                if (res.data.passport_photo_url) setPassportPhoto(res.data.passport_photo_url);
                 if (res.data.status === 'ENROLLED_ACTIVE') {
                     setSuccess(true);
                 }

@@ -174,7 +174,7 @@ const StudentLayout = ({ children }) => {
     );
 
     return (
-        <div className="flex h-screen bg-[#F8FAFC] overflow-hidden font-sans">
+        <div className="flex h-dvh bg-[#F8FAFC] overflow-hidden font-sans">
             {/* Desktop Sidebar */}
             <aside className="hidden lg:flex w-64 flex-col flex-shrink-0 shadow-lg z-20">
                 {renderSidebarContent()}

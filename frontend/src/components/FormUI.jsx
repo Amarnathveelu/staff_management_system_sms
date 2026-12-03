@@ -212,23 +212,23 @@ export const FormModal = ({
         <div className="fixed inset-0 z-50 flex items-stretch justify-center p-0 bg-slate-950/60 backdrop-blur-xs animate-fadeIn">
             <div className={`bg-white rounded-none border-x border-slate-200 shadow-2xl w-full ${maxWidth} h-[100dvh] overflow-hidden transition-all flex flex-col`}>
                 {/* Header */}
-                <div className="px-6 py-4 bg-[#0B192C] text-white flex items-center justify-between shrink-0">
-                    <div className="flex items-center gap-3">
+                <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-[#0B192C] text-white flex items-center justify-between gap-3 shrink-0">
+                    <div className="flex items-center gap-3 min-w-0">
                         {Icon && (
                             <div className="w-9 h-9 rounded-xl bg-blue-600/20 border border-blue-400/30 flex items-center justify-center text-blue-400 shrink-0">
                                 <Icon className="w-4 h-4" />
                             </div>
                         )}
-                        <div>
-                            <div className="flex items-center gap-2">
-                                <h3 className="font-bold text-sm tracking-tight text-white">{title}</h3>
+                        <div className="min-w-0">
+                            <div className="flex items-center flex-wrap gap-2">
+                                <h3 className="font-bold text-sm tracking-tight text-white truncate">{title}</h3>
                                 {badge && (
-                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-400/30">
+                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-400/30 whitespace-nowrap">
                                         {badge}
                                     </span>
                                 )}
                             </div>
-                            {subtitle && <p className="text-[11px] text-blue-200/80 mt-0.5">{subtitle}</p>}
+                            {subtitle && <p className="text-[11px] text-blue-200/80 mt-0.5 truncate">{subtitle}</p>}
                         </div>
                     </div>
                     <button

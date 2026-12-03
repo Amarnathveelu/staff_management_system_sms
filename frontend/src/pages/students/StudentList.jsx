@@ -728,6 +728,37 @@ const StudentList = () => {
 
     const tabs = ['All', 'Current', 'Cancelled', 'Backlog', 'Completed'];
 
+    const STATUS_HIGHLIGHT_MAP = {
+        Current: {
+            wrapper: 'bg-emerald-50/90 border border-emerald-200 border-l-4 border-l-emerald-500',
+            avatar: 'bg-emerald-600 text-white',
+            name: 'text-emerald-950',
+            dot: 'bg-emerald-500',
+            label: 'text-emerald-700',
+        },
+        Completed: {
+            wrapper: 'bg-blue-50/90 border border-blue-200 border-l-4 border-l-blue-500',
+            avatar: 'bg-blue-600 text-white',
+            name: 'text-blue-950',
+            dot: 'bg-blue-500',
+            label: 'text-blue-700',
+        },
+        Backlog: {
+            wrapper: 'bg-amber-50/90 border border-amber-200 border-l-4 border-l-amber-500',
+            avatar: 'bg-amber-500 text-white',
+            name: 'text-amber-950',
+            dot: 'bg-amber-500',
+            label: 'text-amber-700',
+        },
+        Cancelled: {
+            wrapper: 'bg-rose-50/90 border border-rose-200 border-l-4 border-l-rose-500',
+            avatar: 'bg-rose-600 text-white',
+            name: 'text-rose-950',
+            dot: 'bg-rose-500',
+            label: 'text-rose-700',
+        },
+    };
+
     const fetchStudents = useCallback(async (query, status) => {
         setLoading(true);
         try {
@@ -930,13 +961,31 @@ const StudentList = () => {
             </div>
 
             {/* Status Tabs */}
-            <div className="flex gap-1 bg-slate-100 rounded-xl p-1 mb-4 overflow-x-auto">
-                {tabs.map(tab => (
-                    <button key={tab} onClick={() => setActiveTab(tab)}
-                        className={`px-4 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap ${activeTab === tab ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
-                        {tab}
-                    </button>
-                ))}
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+                <div className="flex gap-1 bg-slate-100 rounded-xl p-1 overflow-x-auto">
+                    {tabs.map(tab => (
+                        <button key={tab} onClick={() => setActiveTab(tab)}
+                            className={`px-4 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap cursor-pointer ${activeTab === tab ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+                            {tab}
+                        </button>
+                    ))}
+                </div>
+                {activeTab === 'All' && (
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold px-1">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span className="w-2 h-2 rounded-full bg-emerald-500" /> Current
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
+                            <span className="w-2 h-2 rounded-full bg-blue-500" /> Completed
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                            <span className="w-2 h-2 rounded-full bg-amber-500" /> Backlog
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                            <span className="w-2 h-2 rounded-full bg-rose-500" /> Cancelled
+                        </span>
+                    </div>
+                )}
             </div>
 
             {assignMsg && (
@@ -1041,6 +1090,8 @@ const StudentList = () => {
                                 const displayName = s.name || `${s.user?.first_name || ''} ${s.user?.last_name || ''}`.trim() || '—';
                                 const isChecked = selectedIds.includes(s.id);
                                 const unassigned = isStudentUnassigned(s);
+                                const statusKey = s.status || 'Current';
+                                const highlight = STATUS_HIGHLIGHT_MAP[statusKey] || STATUS_HIGHLIGHT_MAP.Current;
 
                                 return (
                                     <tr key={s.id} className={`hover:bg-indigo-50/40 transition-colors ${isChecked ? 'bg-indigo-50/50' : idx % 2 !== 0 ? 'bg-slate-50/40' : 'bg-white'}`}>
@@ -1052,14 +1103,19 @@ const StudentList = () => {
                                                 className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer align-middle"
                                             />
                                         </td>
-                                        <td className="px-4 py-3.5">
-                                            <div className="flex items-center gap-3 min-w-[200px]">
-                                                <div className="w-9 h-9 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-sm font-bold shrink-0">
+                                        <td className="px-4 py-3">
+                                            <div className={`flex items-center gap-3 min-w-[215px] px-3 py-2 rounded-xl transition ${highlight.wrapper}`}>
+                                                <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 shadow-2xs ${highlight.avatar}`}>
                                                     {(displayName[0] || '?').toUpperCase()}
                                                 </div>
-                                                <div className="min-w-0">
-                                                    <p className="font-semibold text-slate-800 text-sm truncate max-w-[180px]" title={displayName}>{displayName}</p>
-                                                    <p className="text-xs text-slate-400 truncate max-w-[180px]" title={s.email}>{s.email}</p>
+                                                <div className="min-w-0 flex-1">
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className={`w-2 h-2 rounded-full shrink-0 ${highlight.dot}`} title={`Status: ${statusKey}`} />
+                                                        <p className={`font-bold text-sm truncate max-w-[165px] ${highlight.name}`} title={`${displayName} (${statusKey})`}>
+                                                            {displayName}
+                                                        </p>
+                                                    </div>
+                                                    <p className="text-[11px] text-slate-500 truncate max-w-[180px]" title={s.email}>{s.email}</p>
                                                 </div>
                                             </div>
                                         </td>

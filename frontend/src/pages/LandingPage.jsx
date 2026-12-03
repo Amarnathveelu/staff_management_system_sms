@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import Reveal from '../components/Reveal';
-import { FormField, Input, Select, FormButton, FormModal } from '../components/FormUI';
+import { FormField, Input, Select, Textarea, FormButton, FormModal } from '../components/FormUI';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import {
@@ -11,6 +11,7 @@ import {
     Users,
     CheckCircle2,
     ArrowRight,
+    ArrowLeft,
     Phone,
     Mail,
     MapPin,
@@ -39,7 +40,8 @@ import {
     LogIn,
     User,
     Copy,
-    Check
+    Check,
+    Upload
 } from 'lucide-react';
 
 const COURSES = [
@@ -191,6 +193,7 @@ const LandingPage = () => {
     const [selectedCategory, setSelectedCategory] = useState('ALL');
     const [modalOpen, setModalOpen] = useState(false);
     const [submitting, setSubmitting] = useState(false);
+    const [formError, setFormError] = useState('');
     const [submissionSuccess, setSubmissionSuccess] = useState(false);
     const [submittedData, setSubmittedData] = useState(null);
     const [copiedRef, setCopiedRef] = useState(false);
@@ -203,6 +206,8 @@ const LandingPage = () => {
     };
 
     // Form state
+    const [trackSelected, setTrackSelected] = useState(false);
+    const [pendingTrack, setPendingTrack] = useState('');
     const [applicantType, setApplicantType] = useState('STUDENT');
     const [fullName, setFullName] = useState('');
     const [email, setEmail] = useState('');
@@ -213,35 +218,171 @@ const LandingPage = () => {
     const [prefMode, setPrefMode] = useState('Offline Classroom');
     const [prefTiming, setPrefTiming] = useState('Morning (9:30 AM - 1:00 PM)');
 
-    const handleOpenEnquiry = (defaultProg = null, type = 'STUDENT') => {
+    // Additional Internship form state (matching Google Form)
+    const [dob, setDob] = useState('');
+    const [department, setDepartment] = useState('');
+    const [experience, setExperience] = useState('');
+    const [address, setAddress] = useState('');
+    const [startDate, setStartDate] = useState('');
+    const [endMonth, setEndMonth] = useState('');
+    const [aadhaarCardUrl, setAadhaarCardUrl] = useState('');
+    const [aadhaarFileName, setAadhaarFileName] = useState('');
+    const [studentIdProofUrl, setStudentIdProofUrl] = useState('');
+    const [studentIdFileName, setStudentIdFileName] = useState('');
+    const [passportPhotoUrl, setPassportPhotoUrl] = useState('');
+    const [passportPhotoFileName, setPassportPhotoFileName] = useState('');
+    const [uploadingDoc, setUploadingDoc] = useState('');
+
+    const handleInternFileUpload = async (e, urlSetter, nameSetter, key) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        if (file.size > 10 * 1024 * 1024) {
+            setFormError('File size must be 10 MB or less.');
+            return;
+        }
+        setFormError('');
+        setUploadingDoc(key);
+        const formData = new FormData();
+        formData.append('file', file);
+        try {
+            const res = await api.post('/admissions/upload-file', formData, {
+                headers: { 'Content-Type': 'multipart/form-data' }
+            });
+            urlSetter(res.data.file_url);
+            nameSetter(file.name);
+        } catch (err) {
+            setFormError(err.response?.data?.detail || `Failed to upload ${file.name}. Please try again.`);
+        } finally {
+            setUploadingDoc('');
+        }
+    };
+
+    const applyTrackDefaults = (type, customProg = null) => {
         setApplicantType(type);
-        if (defaultProg) setProgram(defaultProg);
+        if (type === 'COUNSELING') {
+            setProgram('Free Career Counseling');
+            setCollege('');
+            setDegree('');
+            setPrefMode('');
+            setPrefTiming('');
+        } else if (type === 'INTERN') {
+            setProgram(customProg || INTERNSHIPS[0].title);
+            setPrefMode('Offline Lab (Theni Campus)');
+            setPrefTiming('Full-Time (9:30 AM - 5:30 PM)');
+        } else {
+            setProgram(customProg || COURSES[0].title);
+            setPrefMode('Offline Classroom');
+            setPrefTiming('Morning (9:30 AM - 1:00 PM)');
+        }
+    };
+
+    const handleOpenEnquiry = (defaultProg = null, type = 'STUDENT') => {
         setSubmissionSuccess(false);
+        setFormError('');
+        if (defaultProg) {
+            setPendingTrack(type);
+            applyTrackDefaults(type, defaultProg);
+            setTrackSelected(true);
+        } else {
+            setPendingTrack('');
+            setTrackSelected(false);
+        }
         setModalOpen(true);
+    };
+
+    const handleTrackSubmit = (e) => {
+        e.preventDefault();
+        if (!pendingTrack) return;
+        setFormError('');
+        applyTrackDefaults(pendingTrack);
+        setTrackSelected(true);
     };
 
     const handleEnquirySubmit = async (e) => {
         e.preventDefault();
+        if (submitting) return;
+        setFormError('');
+
+        if (applicantType === 'COUNSELING' || applicantType === 'INTERN') {
+            const cleanedName = fullName.trim();
+            const digitsOnly = phone.replace(/\D/g, '');
+            if (cleanedName.length < 2) {
+                setFormError('Please enter your full name (at least 2 characters).');
+                return;
+            }
+            if (digitsOnly.length < 7 || digitsOnly.length > 15) {
+                setFormError('Please enter a valid phone number (7 to 15 digits).');
+                return;
+            }
+        }
+
+        if (applicantType === 'INTERN') {
+            if (!dob) {
+                setFormError('Please select your Date of Birth.');
+                return;
+            }
+            if (!degree) {
+                setFormError('Please select your Educational Qualification.');
+                return;
+            }
+            if (!aadhaarCardUrl) {
+                setFormError('Please upload your Aadhaar Document.');
+                return;
+            }
+            if (!studentIdProofUrl) {
+                setFormError('Please upload your College ID Proof.');
+                return;
+            }
+        }
+
         setSubmitting(true);
         try {
-            const payload = {
-                applicant_type: applicantType,
-                full_name: fullName,
-                email: email,
-                phone: phone,
-                course_or_program: program,
-                college_or_company: college || null,
-                degree_qualification: degree || null,
-                preferred_mode: prefMode,
-                preferred_timing: prefTiming,
-            };
+            if (applicantType === 'COUNSELING') {
+                const res = await api.post('/counseling/enquire', {
+                    full_name: fullName.trim(),
+                    email: email.trim(),
+                    phone: phone.trim(),
+                });
+                setSubmittedData(res.data);
+                setSubmissionSuccess(true);
+            } else {
+                const payload = {
+                    applicant_type: applicantType,
+                    full_name: fullName.trim(),
+                    email: email.trim(),
+                    phone: phone.trim(),
+                    course_or_program: program.trim(),
+                    college_or_company: college.trim() || null,
+                    degree_qualification: degree || null,
+                    preferred_mode: prefMode,
+                    preferred_timing: prefTiming,
+                };
 
-            const res = await api.post('/admissions/enquire', payload);
-            setSubmittedData(res.data);
-            setSubmissionSuccess(true);
+                if (applicantType === 'INTERN') {
+                    payload.dob = dob;
+                    payload.department = department.trim() || null;
+                    payload.experience = experience.trim();
+                    payload.address = address.trim();
+                    payload.start_date = startDate;
+                    payload.end_month = endMonth.trim();
+                    payload.aadhaar_card_url = aadhaarCardUrl;
+                    payload.student_id_proof_url = studentIdProofUrl;
+                    payload.passport_photo_url = passportPhotoUrl || null;
+                }
+
+                const res = await api.post('/admissions/enquire', payload);
+                setSubmittedData(res.data);
+                setSubmissionSuccess(true);
+            }
         } catch (err) {
-            const msg = err.response?.data?.detail || 'Failed to submit admission enquiry. Please try again.';
-            alert(typeof msg === 'string' ? msg : JSON.stringify(msg));
+            const detail = err.response?.data?.detail;
+            let msg = 'Failed to submit request. Please try again.';
+            if (typeof detail === 'string') {
+                msg = detail;
+            } else if (Array.isArray(detail) && detail[0]?.msg) {
+                msg = detail[0].msg;
+            }
+            setFormError(msg);
         } finally {
             setSubmitting(false);
         }
@@ -254,7 +395,7 @@ const LandingPage = () => {
 
 
     return (
-        <div className="min-h-screen bg-[#F8FAFC] text-slate-800 font-sans selection:bg-blue-600 selection:text-white">
+        <div className="min-h-screen overflow-x-hidden bg-[#F8FAFC] text-slate-800 font-sans selection:bg-blue-600 selection:text-white">
             {/* Top Navigation Bar */}
             <header className="sticky top-0 z-40 bg-[#0B192C]/95 backdrop-blur-md border-b border-slate-800 transition-all">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
@@ -914,183 +1055,591 @@ const LandingPage = () => {
                 isOpen={modalOpen}
                 onClose={() => setModalOpen(false)}
                 title="Admission & Enrollment Desk"
-                subtitle="Zhahi Tech Training • Official Application Registration"
-                icon={GraduationCap}
-                badge={applicantType === 'STUDENT' ? 'Student Course' : 'Corporate Intern'}
+                subtitle="Zhahi Tech Training • Official Registration Form"
+                icon={
+                    trackSelected && applicantType === 'INTERN'
+                        ? Briefcase
+                        : trackSelected && applicantType === 'COUNSELING'
+                        ? Phone
+                        : GraduationCap
+                }
+                badge={
+                    !trackSelected
+                        ? 'Step 1 of 2 • Track'
+                        : applicantType === 'COUNSELING'
+                        ? 'Step 2 of 2 • Free Counseling'
+                        : applicantType === 'STUDENT'
+                        ? 'Step 2 of 2 • Course Admission'
+                        : 'Step 2 of 2 • Internship'
+                }
                 maxWidth="max-w-2xl"
             >
                 {!submissionSuccess ? (
-                    <form onSubmit={handleEnquirySubmit} className="p-6 space-y-5 text-xs">
-                        {/* Applicant Track Selector */}
-                        <div className="space-y-1.5">
-                            <label className="block text-xs font-semibold text-slate-700">Choose Your Learning Track *</label>
-                            <div className="grid grid-cols-2 gap-3">
-                                <button
-                                    type="button"
-                                    onClick={() => setApplicantType('STUDENT')}
-                                    className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between ${
-                                        applicantType === 'STUDENT'
-                                            ? 'bg-blue-50/80 border-blue-600 text-blue-950 ring-2 ring-blue-600/15 shadow-xs'
-                                            : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                                    }`}
-                                >
-                                    <div className="flex items-center gap-2.5">
-                                        <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${applicantType === 'STUDENT' ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-500'}`}>
-                                            <GraduationCap className="w-4 h-4" />
+                    <div className="bg-slate-50/70">
+                        {/* Step Progress Bar */}
+                        <div className="px-6 pt-5 pb-3 border-b border-slate-200/80 bg-white flex items-center justify-between gap-3 text-[11px]">
+                            <div className="flex items-center gap-2">
+                                <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-[11px] ${
+                                    !trackSelected ? 'bg-blue-600 text-white shadow-xs' : 'bg-emerald-600 text-white'
+                                }`}>
+                                    {trackSelected ? <Check className="w-3.5 h-3.5" /> : '1'}
+                                </span>
+                                <span className={`font-semibold ${!trackSelected ? 'text-slate-900' : 'text-emerald-700'}`}>
+                                    Choose Your Learning Track
+                                </span>
+                            </div>
+                            <div className="h-px flex-1 bg-slate-200 max-w-[60px]" />
+                            <div className="flex items-center gap-2">
+                                <span className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-[11px] ${
+                                    trackSelected ? 'bg-blue-600 text-white shadow-xs' : 'bg-slate-200 text-slate-500'
+                                }`}>
+                                    2
+                                </span>
+                                <span className={`font-semibold ${trackSelected ? 'text-slate-900' : 'text-slate-400'}`}>
+                                    Registration Form
+                                </span>
+                            </div>
+                        </div>
+
+                        {!trackSelected ? (
+                            <form onSubmit={handleTrackSubmit} className="p-6 space-y-5 text-xs">
+                                <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-2xs space-y-4">
+                                    <div className="border-b border-slate-100 pb-3">
+                                        <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
+                                            <span className="w-6 h-6 rounded-full bg-[#0B192C] text-white flex items-center justify-center text-xs">1</span>
+                                            <span>Choose Your Learning Track</span>
+                                        </h3>
+                                        <p className="text-xs text-slate-500 mt-1 ml-8">
+                                            Select your registration type from the dropdown below and submit to open the registration form.
+                                        </p>
+                                    </div>
+
+                                    <FormField label="Learning Track" required icon={Layers}>
+                                        <Select
+                                            hasIcon
+                                            required
+                                            value={pendingTrack}
+                                            onChange={(e) => setPendingTrack(e.target.value)}
+                                        >
+                                            <option value="" disabled>-- Select Learning Track --</option>
+                                            <option value="COUNSELING">Book Free Counseling</option>
+                                            <option value="STUDENT">Course Admission</option>
+                                            <option value="INTERN">Internship Registration</option>
+                                        </Select>
+                                    </FormField>
+
+                                    {pendingTrack && (
+                                        <div className={`p-3.5 rounded-xl border text-xs flex items-center gap-3 ${
+                                            pendingTrack === 'COUNSELING'
+                                                ? 'bg-indigo-50/70 border-indigo-200 text-indigo-900'
+                                                : pendingTrack === 'STUDENT'
+                                                ? 'bg-blue-50/70 border-blue-200 text-blue-900'
+                                                : 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
+                                        }`}>
+                                            <CheckCircle2 className="w-4 h-4 shrink-0" />
+                                            <span>
+                                                {pendingTrack === 'COUNSELING' && 'Opens the Book Free Counseling registration form (Name, Phone, Email).'}
+                                                {pendingTrack === 'STUDENT' && 'Opens the Course Admission registration form.'}
+                                                {pendingTrack === 'INTERN' && 'Opens the Internship Registration form.'}
+                                            </span>
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center sm:justify-end gap-2.5">
+                                    <FormButton
+                                        type="button"
+                                        variant="secondary"
+                                        onClick={() => setModalOpen(false)}
+                                    >
+                                        Cancel
+                                    </FormButton>
+                                    <FormButton
+                                        type="submit"
+                                        variant="blue"
+                                        icon={ArrowRight}
+                                    >
+                                        Continue to Registration Form
+                                    </FormButton>
+                                </div>
+                            </form>
+                        ) : (
+                            <form onSubmit={handleEnquirySubmit} className="p-4 sm:p-6 space-y-5 text-xs">
+                                {/* Registration Form Banner */}
+                                <div className="bg-gradient-to-br from-[#0B192C] via-[#13294B] to-indigo-950 rounded-2xl p-4 sm:p-5 text-white shadow-md flex flex-wrap items-center justify-between gap-3">
+                                    <div className="flex items-center gap-3">
+                                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-white border border-white/20 ${
+                                            applicantType === 'COUNSELING'
+                                                ? 'bg-indigo-500/30'
+                                                : applicantType === 'STUDENT'
+                                                ? 'bg-blue-500/30'
+                                                : 'bg-emerald-500/30'
+                                        }`}>
+                                            {applicantType === 'COUNSELING' ? (
+                                                <Phone className="w-5 h-5" />
+                                            ) : applicantType === 'STUDENT' ? (
+                                                <GraduationCap className="w-5 h-5" />
+                                            ) : (
+                                                <Briefcase className="w-5 h-5" />
+                                            )}
                                         </div>
                                         <div>
-                                            <p className="font-bold text-xs">Student Course</p>
-                                            <p className="text-[10px] text-slate-500">MERN, AI, UI/UX, Analytics</p>
+                                            <span className="text-[10px] font-bold uppercase tracking-wider text-blue-300 block">
+                                                Registration Form
+                                            </span>
+                                            <p className="font-bold text-sm text-white">
+                                                {applicantType === 'COUNSELING'
+                                                    ? 'Book Free Counseling'
+                                                    : applicantType === 'STUDENT'
+                                                    ? 'Course Admission Registration'
+                                                    : 'Internship Registration'}
+                                            </p>
                                         </div>
                                     </div>
-                                    {applicantType === 'STUDENT' && <CheckCircle2 className="w-4 h-4 text-blue-600" />}
-                                </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setFormError('');
+                                            setTrackSelected(false);
+                                        }}
+                                        className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-[11px] font-semibold transition flex items-center gap-1 cursor-pointer shrink-0"
+                                    >
+                                        <ArrowLeft className="w-3 h-3" />
+                                        <span>Change Track</span>
+                                    </button>
+                                </div>
 
-                                <button
+                                {formError && (
+                                    <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+                                        {formError}
+                                    </div>
+                                )}
+
+                                {applicantType === 'COUNSELING' && (
+                                    <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-2xs space-y-4">
+                                        <h4 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-2.5 flex items-center gap-2">
+                                            <span className="w-5 h-5 rounded-full bg-[#0B192C] text-white flex items-center justify-center text-[11px]">1</span>
+                                            <span>Counseling Registration Details</span>
+                                        </h4>
+                                        <FormField label="Full Name" required icon={User}>
+                                            <Input
+                                                type="text"
+                                                required
+                                                hasIcon
+                                                value={fullName}
+                                                onChange={(e) => setFullName(e.target.value)}
+                                                placeholder="e.g. Student Name"
+                                            />
+                                        </FormField>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                            <FormField label="Phone Number" required icon={Phone}>
+                                                <Input
+                                                    type="tel"
+                                                    required
+                                                    hasIcon
+                                                    value={phone}
+                                                    onChange={(e) => setPhone(e.target.value)}
+                                                    placeholder="+91 XXXXX XXXXX"
+                                                />
+                                            </FormField>
+                                            <FormField label="Email Address" required icon={Mail}>
+                                                <Input
+                                                    type="email"
+                                                    required
+                                                    hasIcon
+                                                    value={email}
+                                                    onChange={(e) => setEmail(e.target.value)}
+                                                    placeholder="email@example.com"
+                                                />
+                                            </FormField>
+                                        </div>
+                                    </div>
+                                )}
+
+                            {applicantType === 'STUDENT' && (
+                                <>
+                                    {/* Section 1: Student Contact Info */}
+                                    <div className="space-y-3 pt-1">
+                                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                                            1. Student Contact Information
+                                        </span>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                            <FormField label="Full Legal Name" required icon={User}>
+                                                <Input
+                                                    type="text"
+                                                    required
+                                                    hasIcon
+                                                    value={fullName}
+                                                    onChange={(e) => setFullName(e.target.value)}
+                                                    placeholder="e.g. Student Name"
+                                                />
+                                            </FormField>
+                                            <FormField label="Email Address" required icon={Mail}>
+                                                <Input
+                                                    type="email"
+                                                    required
+                                                    hasIcon
+                                                    value={email}
+                                                    onChange={(e) => setEmail(e.target.value)}
+                                                    placeholder="name@example.com"
+                                                />
+                                            </FormField>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                            <FormField label="WhatsApp / Phone Number" required icon={Phone}>
+                                                <Input
+                                                    type="tel"
+                                                    required
+                                                    hasIcon
+                                                    value={phone}
+                                                    onChange={(e) => setPhone(e.target.value)}
+                                                    placeholder="+91 XXXXX XXXXX"
+                                                />
+                                            </FormField>
+                                            <FormField label="Select Course" required icon={GraduationCap}>
+                                                <Select
+                                                    hasIcon
+                                                    value={program}
+                                                    onChange={(e) => setProgram(e.target.value)}
+                                                >
+                                                    {COURSES.map(c => <option key={c.id} value={c.title}>{c.title}</option>)}
+                                                </Select>
+                                            </FormField>
+                                        </div>
+                                    </div>
+
+                                    {/* Section 2: Education & Batch Preferences */}
+                                    <div className="space-y-3 pt-2 border-t border-slate-100">
+                                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                                            2. Education &amp; Batch Preferences
+                                        </span>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                            <FormField label="College / School / Institution" icon={Building2}>
+                                                <Input
+                                                    type="text"
+                                                    hasIcon
+                                                    value={college}
+                                                    onChange={(e) => setCollege(e.target.value)}
+                                                    placeholder="e.g. College Name"
+                                                />
+                                            </FormField>
+                                            <FormField label="Degree & Year of Passing" icon={Award}>
+                                                <Input
+                                                    type="text"
+                                                    hasIcon
+                                                    value={degree}
+                                                    onChange={(e) => setDegree(e.target.value)}
+                                                    placeholder="e.g. B.E CSE / B.Sc / BCA / Other Deg"
+                                                />
+                                            </FormField>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                            <FormField label="Preferred Training Mode" icon={MonitorCheck}>
+                                                <Select
+                                                    hasIcon
+                                                    value={prefMode}
+                                                    onChange={(e) => setPrefMode(e.target.value)}
+                                                >
+                                                    <option value="Offline Classroom">Offline Classroom (Theni Campus)</option>
+                                                    <option value="Online Live Sessions">Online Live Interactive</option>
+                                                    <option value="Hybrid Mode">Hybrid (Weekend Labs)</option>
+                                                </Select>
+                                            </FormField>
+                                            <FormField label="Preferred Batch Timing" icon={Clock}>
+                                                <Select
+                                                    hasIcon
+                                                    value={prefTiming}
+                                                    onChange={(e) => setPrefTiming(e.target.value)}
+                                                >
+                                                    <option value="Morning (9:30 AM - 1:00 PM)">Morning (9:30 AM - 1:00 PM)</option>
+                                                    <option value="Evening (5:30 PM - 8:00 PM)">Evening (5:30 PM - 8:00 PM)</option>
+                                                    <option value="Weekend Special (Sat & Sun)">Weekend Special (Sat &amp; Sun)</option>
+                                                </Select>
+                                            </FormField>
+                                        </div>
+                                    </div>
+                                </>
+                            )}
+
+                            {applicantType === 'INTERN' && (
+                                <>
+                                    {/* Section 1: Personal & Academic Details */}
+                                    <div className="space-y-3 pt-1">
+                                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                                            1. Personal &amp; Educational Details
+                                        </span>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                            <FormField label="Name" required icon={User}>
+                                                <Input
+                                                    type="text"
+                                                    required
+                                                    hasIcon
+                                                    value={fullName}
+                                                    onChange={(e) => setFullName(e.target.value)}
+                                                    placeholder="Your full name"
+                                                />
+                                            </FormField>
+                                            <FormField label="Email" required icon={Mail}>
+                                                <Input
+                                                    type="email"
+                                                    required
+                                                    hasIcon
+                                                    value={email}
+                                                    onChange={(e) => setEmail(e.target.value)}
+                                                    placeholder="name@example.com"
+                                                />
+                                            </FormField>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                            <FormField label="DOB" required icon={Calendar}>
+                                                <Input
+                                                    type="date"
+                                                    required
+                                                    hasIcon
+                                                    value={dob}
+                                                    onChange={(e) => setDob(e.target.value)}
+                                                />
+                                            </FormField>
+                                            <FormField label="Educational Qualification" required icon={Award}>
+                                                <Select
+                                                    required
+                                                    hasIcon
+                                                    value={degree}
+                                                    onChange={(e) => setDegree(e.target.value)}
+                                                >
+                                                    <option value="" disabled>Choose</option>
+                                                    <option value="12th">12th</option>
+                                                    <option value="Diploma">Diploma</option>
+                                                    <option value="Under Graduate(UG)">Under Graduate(UG)</option>
+                                                    <option value="Post Graduate(PG)">Post Graduate(PG)</option>
+                                                    <option value="Other">Other</option>
+                                                </Select>
+                                            </FormField>
+                                        </div>
+
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                            <FormField label="College Course / Department" icon={BookOpen}>
+                                                <Input
+                                                    type="text"
+                                                    hasIcon
+                                                    value={department}
+                                                    onChange={(e) => setDepartment(e.target.value)}
+                                                    placeholder="e.g. B.E CSE / BCA / MCA / Other"
+                                                />
+                                            </FormField>
+                                            <FormField label="College / School Name" required icon={Building2}>
+                                                <Input
+                                                    type="text"
+                                                    required
+                                                    hasIcon
+                                                    value={college}
+                                                    onChange={(e) => setCollege(e.target.value)}
+                                                    placeholder="e.g. College Name"
+                                                />
+                                            </FormField>
+                                        </div>
+
+                                        <FormField label="Contact Number" required icon={Phone}>
+                                            <Input
+                                                type="tel"
+                                                required
+                                                hasIcon
+                                                value={phone}
+                                                onChange={(e) => setPhone(e.target.value)}
+                                                placeholder="+91 XXXXX XXXXX"
+                                            />
+                                        </FormField>
+
+                                        <FormField label="If you have any Experience?" required>
+                                            <Textarea
+                                                rows={2}
+                                                required
+                                                value={experience}
+                                                onChange={(e) => setExperience(e.target.value)}
+                                                placeholder="Describe prior projects, internships, or write 'Fresher / None'"
+                                            />
+                                        </FormField>
+
+                                        <FormField label="Address" required>
+                                            <Textarea
+                                                rows={2}
+                                                required
+                                                value={address}
+                                                onChange={(e) => setAddress(e.target.value)}
+                                                placeholder="Enter your full residential address"
+                                            />
+                                        </FormField>
+                                    </div>
+
+                                    {/* Section 2: Course / Internship Schedule */}
+                                    <div className="space-y-3 pt-2 border-t border-slate-100">
+                                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                                            2. Course / Internship Schedule
+                                        </span>
+                                        <FormField label="Course Name" required icon={Briefcase}>
+                                            <Input
+                                                type="text"
+                                                required
+                                                hasIcon
+                                                list="intern-course-options"
+                                                value={program}
+                                                onChange={(e) => setProgram(e.target.value)}
+                                                placeholder="Select or enter internship course name"
+                                            />
+                                            <datalist id="intern-course-options">
+                                                {INTERNSHIPS.map(i => (
+                                                    <option key={i.id} value={i.title} />
+                                                ))}
+                                            </datalist>
+                                        </FormField>
+
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                            <FormField label="Course Start Date" required icon={Calendar}>
+                                                <Input
+                                                    type="date"
+                                                    required
+                                                    hasIcon
+                                                    value={startDate}
+                                                    onChange={(e) => setStartDate(e.target.value)}
+                                                     placeholder="e.g. Start Date "
+                                                />
+                                            </FormField>
+                                            <FormField label="Course End Month" required icon={Clock}>
+                                                <Input
+                                                    type="text"
+                                                    required
+                                                    hasIcon
+                                                    value={endMonth}
+                                                    onChange={(e) => setEndMonth(e.target.value)}
+                                                    placeholder="e.g. End Date "
+                                                />
+                                            </FormField>
+                                        </div>
+                                    </div>
+
+                                    {/* Section 3: Document Uploads */}
+                                    <div className="space-y-3 pt-2 border-t border-slate-100">
+                                        <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+                                            3. Document Uploads (Max 10 MB each)
+                                        </span>
+                                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                                            {/* Aadhaar Document */}
+                                            <div className="p-3.5 bg-white rounded-2xl border border-slate-200 space-y-2 text-center">
+                                                <p className="text-[11px] font-bold text-slate-800">
+                                                    Aadhaar Document <span className="text-rose-500">*</span>
+                                                </p>
+                                                <label className="inline-flex items-center justify-center gap-1.5 w-full py-2 px-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-[11px] border border-blue-200 cursor-pointer transition">
+                                                    <Upload className="w-3.5 h-3.5" />
+                                                    <span>{aadhaarCardUrl ? 'Change File' : 'Add File'}</span>
+                                                    <input
+                                                        type="file"
+                                                        className="hidden"
+                                                        onChange={(e) => handleInternFileUpload(e, setAadhaarCardUrl, setAadhaarFileName, 'aadhaar')}
+                                                    />
+                                                </label>
+                                                {uploadingDoc === 'aadhaar' && (
+                                                    <p className="text-[10px] text-blue-600 font-medium">Uploading...</p>
+                                                )}
+                                                {aadhaarCardUrl && (
+                                                    <p className="text-[10px] text-emerald-700 font-semibold truncate" title={aadhaarFileName}>
+                                                        ✓ {aadhaarFileName || 'Uploaded'}
+                                                    </p>
+                                                )}
+                                            </div>
+
+                                            {/* College ID Proof */}
+                                            <div className="p-3.5 bg-white rounded-2xl border border-slate-200 space-y-2 text-center">
+                                                <p className="text-[11px] font-bold text-slate-800">
+                                                    College ID Proof <span className="text-rose-500">*</span>
+                                                </p>
+                                                <label className="inline-flex items-center justify-center gap-1.5 w-full py-2 px-2.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-[11px] border border-blue-200 cursor-pointer transition">
+                                                    <Upload className="w-3.5 h-3.5" />
+                                                    <span>{studentIdProofUrl ? 'Change File' : 'Add File'}</span>
+                                                    <input
+                                                        type="file"
+                                                        className="hidden"
+                                                        onChange={(e) => handleInternFileUpload(e, setStudentIdProofUrl, setStudentIdFileName, 'collegeId')}
+                                                    />
+                                                </label>
+                                                {uploadingDoc === 'collegeId' && (
+                                                    <p className="text-[10px] text-blue-600 font-medium">Uploading...</p>
+                                                )}
+                                                {studentIdProofUrl && (
+                                                    <p className="text-[10px] text-emerald-700 font-semibold truncate" title={studentIdFileName}>
+                                                        ✓ {studentIdFileName || 'Uploaded'}
+                                                    </p>
+                                                )}
+                                            </div>
+
+                                            {/* Passport Size Photo (Optional) */}
+                                            <div className="p-3.5 bg-white rounded-2xl border border-slate-200 space-y-2 text-center">
+                                                <p className="text-[11px] font-bold text-slate-800">
+                                                    Passport Size Photo <span className="text-slate-400 font-normal">(Optional)</span>
+                                                </p>
+                                                <label className="inline-flex items-center justify-center gap-1.5 w-full py-2 px-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-[11px] border border-slate-200 cursor-pointer transition">
+                                                    <Upload className="w-3.5 h-3.5" />
+                                                    <span>{passportPhotoUrl ? 'Change File' : 'Add File'}</span>
+                                                    <input
+                                                        type="file"
+                                                        className="hidden"
+                                                        onChange={(e) => handleInternFileUpload(e, setPassportPhotoUrl, setPassportPhotoFileName, 'photo')}
+                                                    />
+                                                </label>
+                                                {uploadingDoc === 'photo' && (
+                                                    <p className="text-[10px] text-blue-600 font-medium">Uploading...</p>
+                                                )}
+                                                {passportPhotoUrl && (
+                                                    <p className="text-[10px] text-emerald-700 font-semibold truncate" title={passportPhotoFileName}>
+                                                        ✓ {passportPhotoFileName || 'Uploaded'}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </>
+                            )}
+
+                            {/* Actions */}
+                            <div className="pt-2 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3">
+                                <FormButton
                                     type="button"
-                                    onClick={() => setApplicantType('INTERN')}
-                                    className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer flex items-center justify-between ${
-                                        applicantType === 'INTERN'
-                                            ? 'bg-emerald-50/80 border-emerald-600 text-emerald-950 ring-2 ring-emerald-600/15 shadow-xs'
-                                            : 'border-slate-200 text-slate-600 hover:bg-slate-50'
-                                    }`}
+                                    variant="secondary"
+                                    icon={ArrowLeft}
+                                    onClick={() => {
+                                        setFormError('');
+                                        setTrackSelected(false);
+                                    }}
                                 >
-                                    <div className="flex items-center gap-2.5">
-                                        <div className={`w-8 h-8 rounded-xl flex items-center justify-center ${applicantType === 'INTERN' ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-500'}`}>
-                                            <Briefcase className="w-4 h-4" />
-                                        </div>
-                                        <div>
-                                            <p className="font-bold text-xs">Corporate Intern</p>
-                                            <p className="text-[10px] text-slate-500">Live Project Sprints & Labs</p>
-                                        </div>
-                                    </div>
-                                    {applicantType === 'INTERN' && <CheckCircle2 className="w-4 h-4 text-emerald-600" />}
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* Section 1: Candidate Contact Info */}
-                        <div className="space-y-3 pt-2">
-                            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">1. Candidate Contact Information</span>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <FormField label="Full Legal Name" required icon={User}>
-                                    <Input
-                                        type="text"
-                                        required
-                                        hasIcon
-                                        value={fullName}
-                                        onChange={(e) => setFullName(e.target.value)}
-                                        placeholder="e.g. Pugazhenthi Gopal"
-                                    />
-                                </FormField>
-                                <FormField label="Email Address" required icon={Mail}>
-                                    <Input
-                                        type="email"
-                                        required
-                                        hasIcon
-                                        value={email}
-                                        onChange={(e) => setEmail(e.target.value)}
-                                        placeholder="name@example.com"
-                                    />
-                                </FormField>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <FormField label="WhatsApp / Phone Number" required icon={Phone}>
-                                    <Input
-                                        type="tel"
-                                        required
-                                        hasIcon
-                                        value={phone}
-                                        onChange={(e) => setPhone(e.target.value)}
-                                        placeholder="+91 81228 11818"
-                                    />
-                                </FormField>
-                                <FormField label="Selected Program / Track" required icon={GraduationCap}>
-                                    <Select
-                                        hasIcon
-                                        value={program}
-                                        onChange={(e) => setProgram(e.target.value)}
+                                    Go Back
+                                </FormButton>
+                                <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5">
+                                    <FormButton
+                                        type="button"
+                                        variant="secondary"
+                                        onClick={() => setModalOpen(false)}
                                     >
-                                        {applicantType === 'STUDENT' ? (
-                                            COURSES.map(c => <option key={c.id} value={c.title}>{c.title}</option>)
-                                        ) : (
-                                            INTERNSHIPS.map(i => <option key={i.id} value={i.title}>{i.title}</option>)
-                                        )}
-                                    </Select>
-                                </FormField>
-                            </div>
-                        </div>
-
-                        {/* Section 2: Educational Background & Preferences */}
-                        <div className="space-y-3 pt-2 border-t border-slate-100">
-                            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">2. Education &amp; Batch Preferences</span>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <FormField label="College / Institution" icon={Building2}>
-                                    <Input
-                                        type="text"
-                                        hasIcon
-                                        value={college}
-                                        onChange={(e) => setCollege(e.target.value)}
-                                        placeholder="e.g. CPA College / Anna Univ"
-                                    />
-                                </FormField>
-                                <FormField label="Degree & Year of Passing" icon={Award}>
-                                    <Input
-                                        type="text"
-                                        hasIcon
-                                        value={degree}
-                                        onChange={(e) => setDegree(e.target.value)}
-                                        placeholder="e.g. B.E CSE / B.Sc / BCA (2025)"
-                                    />
-                                </FormField>
-                            </div>
-
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <FormField label="Preferred Training Mode" icon={MonitorCheck}>
-                                    <Select
-                                        hasIcon
-                                        value={prefMode}
-                                        onChange={(e) => setPrefMode(e.target.value)}
+                                        Cancel
+                                    </FormButton>
+                                    <FormButton
+                                        type="submit"
+                                        variant="blue"
+                                        loading={submitting}
+                                        icon={Send}
                                     >
-                                        <option value="Offline Classroom">Offline Classroom (Theni Campus)</option>
-                                        <option value="Online Live Sessions">Online Live Interactive</option>
-                                        <option value="Hybrid Mode">Hybrid (Weekend Labs)</option>
-                                    </Select>
-                                </FormField>
-                                <FormField label="Preferred Batch Timing" icon={Clock}>
-                                    <Select
-                                        hasIcon
-                                        value={prefTiming}
-                                        onChange={(e) => setPrefTiming(e.target.value)}
-                                    >
-                                        <option value="Morning (9:30 AM - 1:00 PM)">Morning (9:30 AM - 1:00 PM)</option>
-                                        <option value="Evening (5:30 PM - 8:00 PM)">Evening (5:30 PM - 8:00 PM)</option>
-                                        <option value="Weekend Special (Sat & Sun)">Weekend Special (Sat &amp; Sun)</option>
-                                    </Select>
-                                </FormField>
+                                        {applicantType === 'COUNSELING'
+                                            ? 'Submit Counseling Request'
+                                            : applicantType === 'STUDENT'
+                                            ? 'Submit Course Admission'
+                                            : 'Submit Internship Registration'}
+                                    </FormButton>
+                                </div>
                             </div>
-                        </div>
-
-                        {/* Actions */}
-                        <div className="pt-4 border-t border-slate-100 flex items-center justify-end gap-3">
-                            <FormButton
-                                type="button"
-                                variant="secondary"
-                                onClick={() => setModalOpen(false)}
-                            >
-                                Cancel
-                            </FormButton>
-                            <FormButton
-                                type="submit"
-                                variant="blue"
-                                loading={submitting}
-                                icon={Send}
-                            >
-                                Submit Admission Enquiry
-                            </FormButton>
-                        </div>
-                    </form>
+                        </form>
+                    )}
+                    </div>
                 ) : (
                     <div className="p-8 text-center space-y-5">
                         <div className="w-16 h-16 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto shadow-md shadow-emerald-100">
@@ -1098,17 +1647,29 @@ const LandingPage = () => {
                         </div>
                         <div className="space-y-1.5">
                             <h3 className="text-xl font-bold text-slate-900 tracking-tight">
-                                Enquiry Registered Successfully!
+                                {applicantType === 'COUNSELING'
+                                    ? 'Counseling Request Registered!'
+                                    : 'Enquiry Registered Successfully!'}
                             </h3>
                             <p className="text-xs text-slate-500 max-w-md mx-auto leading-relaxed">
-                                Thank you, <b className="text-slate-800">{submittedData?.full_name}</b>. Your application for <b className="text-slate-800">{submittedData?.course_or_program}</b> has been received by our Theni admissions desk.
+                                {applicantType === 'COUNSELING' ? (
+                                    <>
+                                        Thank you, <b className="text-slate-800">{submittedData?.full_name}</b>. Your <b className="text-slate-800">Book Free Counseling</b> request has been received by our academic counseling team.
+                                    </>
+                                ) : (
+                                    <>
+                                        Thank you, <b className="text-slate-800">{submittedData?.full_name}</b>. Your application for <b className="text-slate-800">{submittedData?.course_or_program}</b> has been received by our Theni admissions desk.
+                                    </>
+                                )}
                             </p>
                         </div>
 
                         {submittedData?.enquiry_no && (
                             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs flex items-center justify-between max-w-md mx-auto">
                                 <div className="text-left">
-                                    <span className="text-[10px] text-slate-400 uppercase tracking-widest font-bold block">Application Number</span>
+                                    <span className="text-[10px] text-slate-400 uppercase tracking-widest font-bold block">
+                                        {applicantType === 'COUNSELING' ? 'Counseling Enquiry ID' : 'Application Number'}
+                                    </span>
                                     <span className="font-mono font-bold text-sm text-blue-900">{submittedData.enquiry_no}</span>
                                 </div>
                                 <button
@@ -1124,12 +1685,25 @@ const LandingPage = () => {
 
                         <div className="p-4 bg-blue-50/60 rounded-2xl border border-blue-100 text-left max-w-md mx-auto text-xs space-y-2">
                             <span className="font-bold text-blue-900 block text-[11px] uppercase tracking-wider">Next Steps:</span>
-                            <p className="text-slate-600 text-[11px] leading-relaxed">
-                                1. Our academic counselor will call you at <b>{phone}</b> to share batch schedules, syllabus brochure, and fee payment details.
-                            </p>
-                            <p className="text-slate-600 text-[11px] leading-relaxed">
-                                2. Once verified, your personalized Student/Intern Portal login credentials will be generated.
-                            </p>
+                            {applicantType === 'COUNSELING' ? (
+                                <>
+                                    <p className="text-slate-600 text-[11px] leading-relaxed">
+                                        1. Our career counselor will contact you at <b>{phone}</b> or <b>{email}</b> for your free 1-on-1 counseling session.
+                                    </p>
+                                    <p className="text-slate-600 text-[11px] leading-relaxed">
+                                        2. Keep your Enquiry ID handy for future reference.
+                                    </p>
+                                </>
+                            ) : (
+                                <>
+                                    <p className="text-slate-600 text-[11px] leading-relaxed">
+                                        1. Our academic counselor will call you at <b>{phone}</b> to share batch schedules, syllabus brochure, and fee payment details.
+                                    </p>
+                                    <p className="text-slate-600 text-[11px] leading-relaxed">
+                                        2. Once verified, your personalized Student/Intern Portal login credentials will be generated.
+                                    </p>
+                                </>
+                            )}
                         </div>
 
                         <FormButton

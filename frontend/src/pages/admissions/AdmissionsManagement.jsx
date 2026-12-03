@@ -43,6 +43,7 @@ const AdmissionsManagement = () => {
     const [provisionUsername, setProvisionUsername] = useState('');
     const [provisionPassword, setProvisionPassword] = useState('');
     const [batchName, setBatchName] = useState('Batch-2026-A');
+    const [paymentVerified, setPaymentVerified] = useState(false);
     const [actionLoading, setActionLoading] = useState(false);
     const [copiedText, setCopiedText] = useState(false);
 
@@ -109,6 +110,7 @@ const AdmissionsManagement = () => {
         setProvisionUsername(enq.email);
         setProvisionPassword(`Zhahi@${Math.floor(1000 + Math.random() * 9000)}`);
         setBatchName('Batch-2026-A');
+        setPaymentVerified(false);
         setCopiedText(false);
         setProvisionModalOpen(true);
     };
@@ -320,7 +322,10 @@ const AdmissionsManagement = () => {
                                                 <span>{enq.applicant_type === 'INTERN' ? 'Intern Track' : 'Student Course'}</span>
                                             </span>
                                             <p className="font-semibold text-slate-800">{enq.course_or_program}</p>
-                                            <p className="text-[10px] text-slate-400">{enq.preferred_mode} &bull; {enq.preferred_timing}</p>
+                                            <p className="text-[10px] text-slate-400">
+                                                {enq.start_date ? `Start: ${enq.start_date}` : enq.preferred_mode}
+                                                {enq.end_month ? ` • End: ${enq.end_month}` : enq.preferred_timing ? ` • ${enq.preferred_timing}` : ''}
+                                            </p>
                                         </td>
 
                                         {/* Contact */}
@@ -653,10 +658,23 @@ const AdmissionsManagement = () => {
                                     </div>
                                 )}
 
+                                <label className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 cursor-pointer text-xs">
+                                    <input
+                                        type="checkbox"
+                                        required
+                                        checked={paymentVerified}
+                                        onChange={(e) => setPaymentVerified(e.target.checked)}
+                                        className="mt-0.5 w-4 h-4 rounded border-amber-400 text-emerald-600 cursor-pointer shrink-0"
+                                    />
+                                    <span className="text-amber-950 font-medium leading-relaxed">
+                                        I have verified the payment receipt / UTR reference (<strong>{selectedEnquiry.payment_utr_ref || 'Uploaded Screenshot'}</strong>) and confirm generating the Student/Intern ID, password, and dispatching the real-time credentials email.
+                                    </span>
+                                </label>
+
                                 <button
                                     type="submit"
-                                    disabled={actionLoading}
-                                    className="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition disabled:opacity-60 cursor-pointer"
+                                    disabled={actionLoading || !paymentVerified}
+                                    className="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-md transition disabled:opacity-60 cursor-pointer disabled:cursor-not-allowed"
                                 >
                                     {actionLoading ? 'Provisioning Account in Database...' : 'Confirm Verification & Activate Account'}
                                 </button>
@@ -677,11 +695,41 @@ const AdmissionsManagement = () => {
                             <X className="w-4 h-4" />
                         </button>
                         <div className="shrink-0 mb-4 pr-8">
-                            <h3 className="text-xl font-bold text-slate-900 mb-1">Uploaded Proofs: {selectedEnquiry.full_name}</h3>
+                            <h3 className="text-xl font-bold text-slate-900 mb-1">Applicant Details &amp; Proofs: {selectedEnquiry.full_name}</h3>
                             <p className="text-xs text-slate-400 font-mono">Ref: {selectedEnquiry.enquiry_no} | UTR: {selectedEnquiry.payment_utr_ref || 'N/A'}</p>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 flex-1 overflow-y-auto pr-1">
+                        <div className="flex-1 overflow-y-auto pr-1 space-y-4">
+                            {(selectedEnquiry.dob || selectedEnquiry.degree_qualification || selectedEnquiry.department || selectedEnquiry.experience || selectedEnquiry.address || selectedEnquiry.start_date || selectedEnquiry.end_month) && (
+                                <div className="p-4 bg-slate-50 rounded-2xl border border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                    {selectedEnquiry.dob && (
+                                        <div><span className="text-[10px] font-bold uppercase text-slate-400 block">DOB</span><span className="font-semibold text-slate-800">{selectedEnquiry.dob}</span></div>
+                                    )}
+                                    {selectedEnquiry.degree_qualification && (
+                                        <div><span className="text-[10px] font-bold uppercase text-slate-400 block">Qualification</span><span className="font-semibold text-slate-800">{selectedEnquiry.degree_qualification}</span></div>
+                                    )}
+                                    {selectedEnquiry.department && (
+                                        <div><span className="text-[10px] font-bold uppercase text-slate-400 block">Course / Department</span><span className="font-semibold text-slate-800">{selectedEnquiry.department}</span></div>
+                                    )}
+                                    {selectedEnquiry.college_or_company && (
+                                        <div><span className="text-[10px] font-bold uppercase text-slate-400 block">College / School</span><span className="font-semibold text-slate-800">{selectedEnquiry.college_or_company}</span></div>
+                                    )}
+                                    {selectedEnquiry.start_date && (
+                                        <div><span className="text-[10px] font-bold uppercase text-slate-400 block">Start Date</span><span className="font-semibold text-slate-800">{selectedEnquiry.start_date}</span></div>
+                                    )}
+                                    {selectedEnquiry.end_month && (
+                                        <div><span className="text-[10px] font-bold uppercase text-slate-400 block">End Month</span><span className="font-semibold text-slate-800">{selectedEnquiry.end_month}</span></div>
+                                    )}
+                                    {selectedEnquiry.experience && (
+                                        <div className="sm:col-span-2"><span className="text-[10px] font-bold uppercase text-slate-400 block">Experience</span><span className="text-slate-700">{selectedEnquiry.experience}</span></div>
+                                    )}
+                                    {selectedEnquiry.address && (
+                                        <div className="sm:col-span-2"><span className="text-[10px] font-bold uppercase text-slate-400 block">Address</span><span className="text-slate-700">{selectedEnquiry.address}</span></div>
+                                    )}
+                                </div>
+                            )}
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200 text-center">
                                 <p className="text-xs font-bold text-slate-700 mb-2">Payment Receipt</p>
                                 {selectedEnquiry.payment_screenshot_url ? (
@@ -705,6 +753,7 @@ const AdmissionsManagement = () => {
                                 {selectedEnquiry.passport_photo_url ? (
                                     <img src={selectedEnquiry.passport_photo_url} alt="Photo" className="w-24 h-24 mx-auto object-cover rounded-full border border-slate-300" />
                                 ) : <p className="text-xs text-slate-400 py-12">No Photo</p>}
+                            </div>
                             </div>
                         </div>
                     </div>

@@ -7,11 +7,12 @@ const INTERN_MODES = [
     { value: 'Work mode', label: '3. Work mode' },
 ];
 
+const AVAILABLE_VENUES = ['Zhahi', 'LD', 'MR'];
+
 const InternshipManagement = () => {
-    const [activeTab, setActiveTab] = useState('interns'); // 'interns', 'programs', 'tasks', 'reports'
+    const [activeTab, setActiveTab] = useState('interns'); // 'interns', 'programs', 'reports'
     const [interns, setInterns] = useState([]);
     const [programs, setPrograms] = useState([]);
-    const [tasks, setTasks] = useState([]);
     const [dailyReports, setDailyReports] = useState([]);
     const [batches, setBatches] = useState([]);
     const [loading, setLoading] = useState(true);
@@ -26,13 +27,12 @@ const InternshipManagement = () => {
     const [selectedInternIds, setSelectedInternIds] = useState([]);
     const [assignBatchModal, setAssignBatchModal] = useState(false);
     const [targetBatchId, setTargetBatchId] = useState('');
+    const [targetVenue, setTargetVenue] = useState('Zhahi');
     const [assigningBatch, setAssigningBatch] = useState(false);
 
     // Modals
     const [newProgramModal, setNewProgramModal] = useState(false);
     const [newInternModal, setNewInternModal] = useState(false);
-    const [assignTaskModal, setAssignTaskModal] = useState(false);
-    const [selectedInternForTask, setSelectedInternForTask] = useState('');
 
     // Forms
     const [programForm, setProgramForm] = useState({
@@ -56,29 +56,19 @@ const InternshipManagement = () => {
         end_date: '',
     });
 
-    const [taskForm, setTaskForm] = useState({
-        intern_id: '',
-        title: '',
-        description: '',
-        priority: 'MEDIUM',
-        due_date: '',
-    });
-
     const [msg, setMsg] = useState('');
 
     const fetchData = async () => {
         setLoading(true);
         try {
-            const [intRes, progRes, taskRes, repRes, batchRes] = await Promise.all([
+            const [intRes, progRes, repRes, batchRes] = await Promise.all([
                 api.get('/internships/interns'),
                 api.get('/internships/programs'),
-                api.get('/internships/tasks'),
                 api.get('/internships/reports/daily'),
                 api.get('/batches/').catch(() => ({ data: [] })),
             ]);
             setInterns(intRes.data);
             setPrograms(progRes.data);
-            setTasks(taskRes.data);
             setDailyReports(repRes.data);
             setBatches(batchRes.data || []);
         } catch {
@@ -138,16 +128,23 @@ const InternshipManagement = () => {
             return;
         }
         setTargetBatchId(batches[0]?.id || '');
+        if (selectedInternIds.length === 1) {
+            const singleIntern = interns.find((i) => i.id === selectedInternIds[0]);
+            setTargetVenue(AVAILABLE_VENUES.includes(singleIntern?.venue) ? singleIntern.venue : 'Zhahi');
+        } else {
+            setTargetVenue('Zhahi');
+        }
         setAssignBatchModal(true);
     };
 
     const handleAssignBatch = async (e) => {
         e.preventDefault();
-        if (!targetBatchId || selectedInternIds.length === 0) return;
+        if (!targetBatchId || !targetVenue || selectedInternIds.length === 0) return;
         setAssigningBatch(true);
         try {
             const res = await api.post(`/batches/${targetBatchId}/assign`, {
                 intern_ids: selectedInternIds,
+                venue: targetVenue,
             });
             setMsg(res.data?.message || 'Interns assigned to batch successfully!');
             setAssignBatchModal(false);
@@ -190,20 +187,6 @@ const InternshipManagement = () => {
             setTimeout(() => setMsg(''), 6000);
         } catch (err) {
             alert(err.response?.data?.detail || 'Failed to register intern');
-        }
-    };
-
-    const handleAssignTask = async (e) => {
-        e.preventDefault();
-        try {
-            await api.post('/internships/tasks', taskForm);
-            setMsg('Task assigned to intern successfully!');
-            setAssignTaskModal(false);
-            setTaskForm({ intern_id: '', title: '', description: '', priority: 'MEDIUM', due_date: '' });
-            fetchData();
-            setTimeout(() => setMsg(''), 4000);
-        } catch (err) {
-            alert(err.response?.data?.detail || 'Failed to assign task');
         }
     };
 
@@ -393,83 +376,6 @@ const InternshipManagement = () => {
         );
     }
 
-    if (assignTaskModal) {
-        return (
-            <div className="w-full min-h-[calc(100vh-5rem)] flex flex-col">
-                <div className="bg-white rounded-2xl w-full p-6 shadow-sm border border-slate-200 flex-1 flex flex-col overflow-hidden">
-                    <div className="shrink-0 flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
-                        <h2 className="text-base font-bold text-slate-900">Assign Sprint Task to Intern</h2>
-                        <button onClick={() => setAssignTaskModal(false)} className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold text-xs cursor-pointer">✕ Back</button>
-                    </div>
-                    <form onSubmit={handleAssignTask} className="space-y-4 text-xs flex-1 overflow-y-auto pr-1">
-                        <div>
-                            <label className="block font-semibold text-slate-700 mb-1">Select Intern</label>
-                            <select
-                                required
-                                value={taskForm.intern_id}
-                                onChange={e => setTaskForm({ ...taskForm, intern_id: e.target.value })}
-                                className="w-full border border-slate-200 rounded-xl p-2.5 bg-white"
-                            >
-                                <option value="">Select Intern</option>
-                                {interns.map(i => (
-                                    <option key={i.id} value={i.id}>{i.name} ({i.intern_id})</option>
-                                ))}
-                            </select>
-                        </div>
-                        <div>
-                            <label className="block font-semibold text-slate-700 mb-1">Task Title</label>
-                            <input
-                                type="text"
-                                required
-                                value={taskForm.title}
-                                onChange={e => setTaskForm({ ...taskForm, title: e.target.value })}
-                                className="w-full border border-slate-200 rounded-xl p-2.5 focus:bg-white"
-                                placeholder="e.g. Implement PostgreSQL Indexing"
-                            />
-                        </div>
-                        <div>
-                            <label className="block font-semibold text-slate-700 mb-1">Task Description</label>
-                            <textarea
-                                rows="3"
-                                value={taskForm.description}
-                                onChange={e => setTaskForm({ ...taskForm, description: e.target.value })}
-                                className="w-full border border-slate-200 rounded-xl p-2.5 focus:bg-white"
-                            />
-                        </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            <div>
-                                <label className="block font-semibold text-slate-700 mb-1">Priority</label>
-                                <select
-                                    value={taskForm.priority}
-                                    onChange={e => setTaskForm({ ...taskForm, priority: e.target.value })}
-                                    className="w-full border border-slate-200 rounded-xl p-2.5 bg-white"
-                                >
-                                    <option value="LOW">LOW</option>
-                                    <option value="MEDIUM">MEDIUM</option>
-                                    <option value="HIGH">HIGH</option>
-                                    <option value="URGENT">URGENT</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label className="block font-semibold text-slate-700 mb-1">Due Date</label>
-                                <input
-                                    type="date"
-                                    value={taskForm.due_date}
-                                    onChange={e => setTaskForm({ ...taskForm, due_date: e.target.value })}
-                                    className="w-full border border-slate-200 rounded-xl p-2.5"
-                                />
-                            </div>
-                        </div>
-                        <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 shrink-0">
-                            <button type="button" onClick={() => setAssignTaskModal(false)} className="px-4 py-2 rounded-xl text-slate-600 font-semibold hover:bg-slate-50 cursor-pointer">Cancel</button>
-                            <button type="submit" className="px-4 py-2 rounded-xl text-white font-bold bg-[#0B192C] hover:bg-blue-900 cursor-pointer">Assign Task</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        );
-    }
-
     if (assignBatchModal) {
         return (
             <div className="w-full min-h-[calc(100vh-5rem)] flex flex-col">
@@ -482,21 +388,38 @@ const InternshipManagement = () => {
                         <button onClick={() => setAssignBatchModal(false)} className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold text-xs cursor-pointer">✕ Back</button>
                     </div>
                     <form onSubmit={handleAssignBatch} className="space-y-4 text-xs flex-1 overflow-y-auto pr-1">
-                        <div>
-                            <label className="block font-semibold text-slate-700 mb-1.5">Select Target Batch <span className="text-rose-500">*</span></label>
-                            <select
-                                required
-                                value={targetBatchId}
-                                onChange={(e) => setTargetBatchId(e.target.value)}
-                                className="w-full border border-slate-200 rounded-xl p-2.5 bg-white"
-                            >
-                                <option value="">-- Choose Batch --</option>
-                                {batches.map((b) => (
-                                    <option key={b.id} value={b.id}>
-                                        {b.name} {b.course?.name ? `(${b.course.name})` : ''}
-                                    </option>
-                                ))}
-                            </select>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block font-semibold text-slate-700 mb-1.5">Select Target Batch <span className="text-rose-500">*</span></label>
+                                <select
+                                    required
+                                    value={targetBatchId}
+                                    onChange={(e) => setTargetBatchId(e.target.value)}
+                                    className="w-full border border-slate-200 rounded-xl p-2.5 bg-white"
+                                >
+                                    <option value="">-- Choose Batch --</option>
+                                    {batches.map((b) => (
+                                        <option key={b.id} value={b.id}>
+                                            {b.name} {b.course?.name ? `(${b.course.name})` : ''}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block font-semibold text-slate-700 mb-1.5">Select Venue <span className="text-rose-500">*</span></label>
+                                <select
+                                    required
+                                    value={targetVenue}
+                                    onChange={(e) => setTargetVenue(e.target.value)}
+                                    className="w-full border border-slate-200 rounded-xl p-2.5 bg-white"
+                                >
+                                    {AVAILABLE_VENUES.map((v) => (
+                                        <option key={v} value={v}>
+                                            {v}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
                         </div>
                         <div className="bg-slate-50 rounded-xl p-3 border border-slate-200 space-y-1.5">
                             <p className="font-bold text-slate-700">Selected Interns ({selectedInternIds.length}):</p>
@@ -556,7 +479,6 @@ const InternshipManagement = () => {
                 {[
                     { id: 'interns', label: `Active Interns (${interns.length})` },
                     { id: 'programs', label: `Programs (${programs.length})` },
-                    { id: 'tasks', label: `Sprint Tasks (${tasks.length})` },
                     { id: 'reports', label: `Daily Standup Reports (${dailyReports.length})` },
                 ].map((t) => (
                     <button
@@ -654,11 +576,11 @@ const InternshipManagement = () => {
                                         <th className="p-3.5">Name</th>
                                         <th className="p-3.5">Mode</th>
                                         <th className="p-3.5">Batch</th>
+                                        <th className="p-3.5">Venue</th>
                                         <th className="p-3.5">Program</th>
                                         <th className="p-3.5">Mentor</th>
                                         <th className="p-3.5">Task Velocity</th>
                                         <th className="p-3.5">Duration</th>
-                                        <th className="p-3.5">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
@@ -708,6 +630,21 @@ const InternshipManagement = () => {
                                                             </span>
                                                         )}
                                                     </td>
+                                                    <td className="p-3.5">
+                                                        {i.venue ? (
+                                                            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${
+                                                                i.venue === 'Zhahi'
+                                                                    ? 'bg-blue-50 text-blue-700 border-blue-200'
+                                                                    : i.venue === 'LD'
+                                                                    ? 'bg-purple-50 text-purple-700 border-purple-200'
+                                                                    : 'bg-teal-50 text-teal-700 border-teal-200'
+                                                            }`}>
+                                                                {i.venue}
+                                                            </span>
+                                                        ) : (
+                                                            <span className="text-slate-400 text-[11px]">—</span>
+                                                        )}
+                                                    </td>
                                                     <td className="p-3.5 text-slate-700 font-medium">{i.program_title}</td>
                                                     <td className="p-3.5 text-slate-600">{i.mentor_name}</td>
                                                     <td className="p-3.5">
@@ -720,17 +657,6 @@ const InternshipManagement = () => {
                                                         <span className="text-[10px] text-slate-400">({i.completed_tasks}/{i.total_tasks} tasks)</span>
                                                     </td>
                                                     <td className="p-3.5 text-slate-600 text-[11px]">{i.start_date} to {i.end_date}</td>
-                                                    <td className="p-3.5">
-                                                        <button
-                                                            onClick={() => {
-                                                                setTaskForm({ ...taskForm, intern_id: i.id });
-                                                                setAssignTaskModal(true);
-                                                            }}
-                                                            className="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold rounded-lg text-[11px] transition"
-                                                        >
-                                                            + Task
-                                                        </button>
-                                                    </td>
                                                 </tr>
                                             );
                                         })
@@ -763,57 +689,7 @@ const InternshipManagement = () => {
                 </div>
             )}
 
-            {/* Tab 3: Tasks */}
-            {activeTab === 'tasks' && (
-                <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs overflow-hidden">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse text-xs">
-                            <thead>
-                                <tr className="bg-slate-50 text-slate-500 border-b border-slate-100 font-semibold">
-                                    <th className="p-3.5 pl-5">Task Title</th>
-                                    <th className="p-3.5">Assigned Intern</th>
-                                    <th className="p-3.5">Priority</th>
-                                    <th className="p-3.5">Due Date</th>
-                                    <th className="p-3.5">Status</th>
-                                    <th className="p-3.5">Deliverable</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100">
-                                {tasks.map((t) => (
-                                    <tr key={t.id} className="hover:bg-slate-50/70 transition">
-                                        <td className="p-3.5 pl-5 font-bold text-slate-900">{t.title}</td>
-                                        <td className="p-3.5 text-slate-700">{t.intern_name}</td>
-                                        <td className="p-3.5">
-                                            <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                                                t.priority === 'HIGH' ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700'
-                                            }`}>
-                                                {t.priority}
-                                            </span>
-                                        </td>
-                                        <td className="p-3.5 text-slate-600">{t.due_date || 'No deadline'}</td>
-                                        <td className="p-3.5">
-                                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700">
-                                                {t.status}
-                                            </span>
-                                        </td>
-                                        <td className="p-3.5">
-                                            {t.submission_link ? (
-                                                <a href={t.submission_link} target="_blank" rel="noreferrer" className="text-indigo-600 hover:underline font-semibold">
-                                                    Review Work →
-                                                </a>
-                                            ) : (
-                                                <span className="text-slate-400">Pending</span>
-                                            )}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            )}
-
-            {/* Tab 4: Daily Reports */}
+            {/* Tab 3: Daily Reports */}
             {activeTab === 'reports' && (
                 <div className="space-y-3">
                     {dailyReports.map((r) => (

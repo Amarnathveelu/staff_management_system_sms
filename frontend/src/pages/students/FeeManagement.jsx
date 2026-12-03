@@ -130,7 +130,7 @@ const RecordPaymentModal = ({ open, onClose, onSuccess, preselectedStudent }) =>
                             className="border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50 focus:bg-white transition disabled:bg-slate-100"
                         />
                         {studentResults.length > 0 && !selectedStudent && (
-                            <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto z-10">
+                            <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-48 overflow-y-auto z-20">
                                 {studentResults.map(s => (
                                     <button key={s.student_id} type="button" onClick={() => selectStudent(s)}
                                         className="w-full text-left px-4 py-2.5 hover:bg-indigo-50 transition text-sm flex flex-col border-b border-slate-50 last:border-0">
