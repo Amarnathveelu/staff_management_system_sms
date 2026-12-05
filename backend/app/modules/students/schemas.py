@@ -21,6 +21,12 @@ class StudentBase(BaseModel):
     mode: str
     course_name: str
     time: Optional[str] = None
+    duration: Optional[str] = None
+    actual_start_month: Optional[str] = None
+    actual_end_month: Optional[str] = None
+    github_url: Optional[str] = None
+    linkedin_url: Optional[str] = None
+    project_count: Optional[int] = None
     english: Optional[str] = None
     certificate_no: Optional[str] = None
     issue_date: Optional[date] = None
@@ -39,7 +45,7 @@ class StudentBase(BaseModel):
             return None
         return v
 
-    @field_validator("year_of_completion", mode="before")
+    @field_validator("year_of_completion", "project_count", mode="before")
     @classmethod
     def empty_int_to_none(cls, v):
         if v == "" or v is None:
@@ -72,6 +78,12 @@ class StudentUpdate(BaseModel):
     mode: Optional[str] = None
     course_name: Optional[str] = None
     time: Optional[str] = None
+    duration: Optional[str] = None
+    actual_start_month: Optional[str] = None
+    actual_end_month: Optional[str] = None
+    github_url: Optional[str] = None
+    linkedin_url: Optional[str] = None
+    project_count: Optional[int] = None
     english: Optional[str] = None
     certificate_no: Optional[str] = None
     issue_date: Optional[date] = None
@@ -90,7 +102,7 @@ class StudentUpdate(BaseModel):
             return None
         return v
 
-    @field_validator("year_of_completion", mode="before")
+    @field_validator("year_of_completion", "project_count", mode="before")
     @classmethod
     def empty_int_to_none(cls, v):
         if v == "" or v is None:

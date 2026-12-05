@@ -144,16 +144,11 @@ def assign_to_batch(
 
     from app.modules.students.models import Student
     from app.modules.internships.models import Intern
+    from app.modules.notifications.models import Notification
 
     student_ids = body.get("student_ids") or []
     intern_ids = body.get("intern_ids") or []
-    venue = body.get("venue")
-    if venue is not None and venue != "":
-        allowed_venues = {"Zhahi", "LD", "MR"}
-        if venue not in allowed_venues:
-            raise HTTPException(status_code=400, detail="Invalid venue. Must be one of: Zhahi, LD, MR")
-    else:
-        venue = None
+    venue = (body.get("venue") or "").strip() or None
 
     existing_student_ids = {s.id for s in batch.students}
     s_count = 0
@@ -168,6 +163,15 @@ def assign_to_batch(
             if student.id not in existing_student_ids:
                 batch.students.append(student)
                 existing_student_ids.add(student.id)
+            if student.user_id:
+                db.add(Notification(
+                    user_id=student.user_id,
+                    title=f"Batch Assigned: {batch.name}",
+                    message=f"You have been assigned to batch '{batch.name}'." + (f" Venue: {venue}." if venue else ""),
+                    type="batch_assignment",
+                    related_id=str(batch.id),
+                    is_read=False,
+                ))
             s_count += 1
 
     i_count = 0
@@ -179,8 +183,17 @@ def assign_to_batch(
         intern = db.query(Intern).filter(Intern.id == iid).first()
         if intern:
             intern.batch_id = batch.id
-            if venue is not None:
+            if venue:
                 intern.venue = venue
+            if intern.user_id:
+                db.add(Notification(
+                    user_id=intern.user_id,
+                    title=f"Batch Assigned: {batch.name}",
+                    message=f"You have been assigned to batch '{batch.name}'" + (f" at Venue: {venue}." if venue else "."),
+                    type="batch_assignment",
+                    related_id=str(batch.id),
+                    is_read=False,
+                ))
             i_count += 1
 
     db.commit()

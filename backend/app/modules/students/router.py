@@ -13,7 +13,7 @@ router = APIRouter()
 @router.get("/", response_model=List[schemas.StudentResponse])
 def read_students(
     skip: int = 0,
-    limit: int = 200,
+    limit: int = 1000,
     search: Optional[str] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
@@ -26,7 +26,7 @@ def read_students_by_status(
     *,
     status: str,
     skip: int = 0,
-    limit: int = 200,
+    limit: int = 1000,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ) -> Any:
@@ -136,6 +136,9 @@ def get_student_attendance_summary(
 _COL_MAP = {
     "s.no": None,  # skip
     "name": "name",
+    "phone.no": "mobile_no",
+    "phone no": "mobile_no",
+    "phone_no": "mobile_no",
     "course": "course_name",
     "course_name": "course_name",
     "doj": "joining_date",
@@ -147,8 +150,8 @@ _COL_MAP = {
     "timing": "time",
     "time": "time",
     "mode": "mode",
-    "major": "__extra__",
-    "duration": "__extra__",
+    "major": "qualification",
+    "duration": "duration",
     "institution": "institute_name",
     "institute_name": "institute_name",
     "college": "institute_name",
@@ -157,11 +160,17 @@ _COL_MAP = {
     "year_of_passing": "year_of_completion",
     "dob": "date_of_birth",
     "date_of_birth": "date_of_birth",
-    "github": "__extra__",
-    "linkedin": "__extra__",
-    "linkedln": "__extra__",
-    "project count": "__extra__",
-    "project_count": "__extra__",
+    "actual start month": "actual_start_month",
+    "actual_start_month": "actual_start_month",
+    "actual end month": "actual_end_month",
+    "actual_end_month": "actual_end_month",
+    "github": "github_url",
+    "github_url": "github_url",
+    "linkedin": "linkedin_url",
+    "linkedln": "linkedin_url",
+    "linkedin_url": "linkedin_url",
+    "project count": "project_count",
+    "project_count": "project_count",
     "english class taken": "english",
     "english": "english",
     "mobile_no": "mobile_no",
@@ -238,15 +247,31 @@ def bulk_upload_students(
     email_col = next((i for i, f in field_map.items() if f == "email"), None)
 
     created = 0
+    updated = 0
     errors = []
+
+    import re
+    from datetime import date as date_cls, datetime as dt_cls
+    from app.modules.students.models import Student
+    from app.modules.students.schemas import StudentCreate
 
     for row_idx, row in enumerate(ws.iter_rows(min_row=2, values_only=True), start=2):
         try:
-            name_val = str(row[name_col]).strip() if name_col is not None and row[name_col] is not None else ""
-            email_val = str(row[email_col]).strip() if email_col is not None and row[email_col] is not None else ""
-            if not name_val or not email_val:
-                errors.append(f"Row {row_idx}: name and email are required")
-                continue
+            name_val = str(row[name_col]).strip() if name_col is not None and name_col < len(row) and row[name_col] is not None else ""
+            if not name_val or name_val.lower() in ("name", "s.no"):
+                continue  # skip blank or repeated header rows
+
+            raw_email = str(row[email_col]).strip() if email_col is not None and email_col < len(row) and row[email_col] is not None else ""
+            # Fix multiple '@' typos (e.g., user@123@gmail.com -> user.123@gmail.com)
+            if raw_email.count("@") > 1:
+                parts = raw_email.rsplit("@", 1)
+                raw_email = parts[0].replace("@", ".") + "@" + parts[1]
+
+            if not raw_email or raw_email.lower() in ("-", "---", "n/a", "na", "none", "null") or "@" not in raw_email:
+                slug = re.sub(r"[^a-z0-9]", "", name_val.lower())[:20] or "student"
+                email_val = f"{slug}.{row_idx}@noemail.zhahi.local"
+            else:
+                email_val = raw_email
 
             # Build student data from mapped columns
             student_data = {"name": name_val, "email": email_val}
@@ -261,50 +286,112 @@ def bulk_upload_students(
                     extras[header_name] = str(val)
 
             # Parse dates
-            dob = student_data.get("date_of_birth")
-            if isinstance(dob, str):
-                for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%d/%m/%y", "%d-%m-%y"):
-                    try:
-                        from datetime import datetime
-                        dob = datetime.strptime(dob.strip(), fmt).date()
-                        break
-                    except ValueError:
-                        continue
-                if isinstance(dob, str):
-                    dob = None  # couldn't parse
+            dob = _parse_date_val(student_data.get("date_of_birth"))
             if dob is None:
-                dob = __import__("datetime").date(2000, 1, 1)
+                dob = date_cls(2000, 1, 1)
 
-            join_date = student_data.get("joining_date")
-            if isinstance(join_date, str):
-                for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%d/%m/%y", "%d-%m-%y"):
-                    try:
-                        from datetime import datetime
-                        join_date = datetime.strptime(join_date.strip(), fmt).date()
-                        break
-                    except ValueError:
-                        continue
-                if isinstance(join_date, str):
-                    join_date = None
+            join_date = _parse_date_val(student_data.get("joining_date"))
             if join_date is None:
-                join_date = __import__("datetime").date.today()
+                join_date = date_cls.today()
 
-            mobile = str(student_data.get("mobile_no", "") or "")
-            batch = str(student_data.get("batch", "") or "")
-            mode = str(student_data.get("mode", "") or "")
-            course = str(student_data.get("course_name", "") or "")
-            institute = str(student_data.get("institute_name", "") or "")
-            time_val = str(student_data.get("time", "") or "")
-            english = str(student_data.get("english", "") or "")
-            status = str(student_data.get("status", "Current") or "Current")
+            def _str_or_none(k):
+                v = student_data.get(k)
+                if v is None:
+                    return None
+                s = str(v).strip()
+                return s if s and s not in ("---", "##") else None
+
+            mobile = _str_or_none("mobile_no") or ""
+            batch = _str_or_none("batch") or ""
+            mode = _str_or_none("mode") or ""
+            course = _str_or_none("course_name") or ""
+            institute = _str_or_none("institute_name")
+            qualification = _str_or_none("qualification")
+            time_val = _str_or_none("time")
+            duration = _str_or_none("duration")
+            actual_start_month = _str_or_none("actual_start_month")
+            actual_end_month = _str_or_none("actual_end_month")
+            github_url = _str_or_none("github_url")
+            linkedin_url = _str_or_none("linkedin_url")
+            english = _str_or_none("english")
+            status = _str_or_none("status") or "Current"
+
             yr_of_comp = student_data.get("year_of_completion")
             if yr_of_comp is not None:
                 try:
-                    yr_of_comp = int(yr_of_comp)
+                    yr_of_comp = int(str(yr_of_comp).strip())
                 except (ValueError, TypeError):
                     yr_of_comp = None
 
-            from app.modules.students.schemas import StudentCreate
+            proj_count = student_data.get("project_count")
+            if proj_count is not None:
+                try:
+                    proj_count = int(str(proj_count).strip())
+                except (ValueError, TypeError):
+                    proj_count = 0
+            else:
+                proj_count = 0
+
+            existing_student = db.query(Student).filter(Student.email == email_val).first()
+            if existing_student:
+                existing_student.name = name_val
+                existing_student.date_of_birth = dob
+                existing_student.mobile_no = mobile
+                existing_student.course_name = course
+                existing_student.joining_date = join_date
+                existing_student.batch = batch
+                existing_student.time = time_val
+                existing_student.mode = mode
+                existing_student.qualification = qualification
+                existing_student.duration = duration
+                existing_student.institute_name = institute
+                existing_student.year_of_completion = yr_of_comp
+                existing_student.actual_start_month = actual_start_month
+                existing_student.actual_end_month = actual_end_month
+                existing_student.github_url = github_url
+                existing_student.linkedin_url = linkedin_url
+                existing_student.project_count = proj_count
+                existing_student.status = status
+                existing_student.english = english
+                db.commit()
+                updated += 1
+                continue
+
+            existing_user = db.query(User).filter(User.email == email_val).first()
+            if existing_user:
+                new_st = Student(
+                    user_id=existing_user.id,
+                    name=name_val,
+                    date_of_birth=dob,
+                    mobile_no=mobile,
+                    email=email_val,
+                    institute_name=institute,
+                    qualification=qualification,
+                    year_of_completion=yr_of_comp,
+                    address=str(student_data.get("address", "") or ""),
+                    joining_date=join_date,
+                    batch=batch,
+                    mode=mode,
+                    course_name=course,
+                    time=time_val,
+                    duration=duration,
+                    actual_start_month=actual_start_month,
+                    actual_end_month=actual_end_month,
+                    github_url=github_url,
+                    linkedin_url=linkedin_url,
+                    project_count=proj_count,
+                    english=english,
+                    status=status,
+                    payment_type=str(student_data.get("payment_type", "monthly") or "monthly"),
+                    total_fees=float(student_data.get("total_fees", 0) or 0),
+                    paid_fees=float(student_data.get("paid_fees", 0) or 0),
+                    proof=extras if extras else None,
+                )
+                db.add(new_st)
+                db.commit()
+                created += 1
+                continue
+
             student_in = StudentCreate(
                 name=name_val,
                 date_of_birth=dob,
@@ -315,9 +402,16 @@ def bulk_upload_students(
                 batch=batch,
                 mode=mode,
                 course_name=course,
-                institute_name=institute or None,
-                time=time_val or None,
-                english=english or None,
+                institute_name=institute,
+                qualification=qualification,
+                time=time_val,
+                duration=duration,
+                actual_start_month=actual_start_month,
+                actual_end_month=actual_end_month,
+                github_url=github_url,
+                linkedin_url=linkedin_url,
+                project_count=proj_count,
+                english=english,
                 status=status,
                 year_of_completion=yr_of_comp,
                 payment_type=str(student_data.get("payment_type", "monthly") or "monthly"),
@@ -328,17 +422,19 @@ def bulk_upload_students(
             services.create_student(db, student_in=student_in)
             created += 1
         except HTTPException as he:
+            db.rollback()
             errors.append(f"Row {row_idx}: {he.detail}")
         except Exception as e:
+            db.rollback()
             errors.append(f"Row {row_idx}: {str(e)}")
 
-    if created > 0:
+    if created > 0 or updated > 0:
         from app.modules.notifications.services import notify_admins
         notify_admins(
             db,
             title="📁 Bulk Students Uploaded",
-            message=f"Successfully imported {created} students via Excel upload ({len(errors)} errors)",
+            message=f"Imported {created} new and updated {updated} existing students via Excel upload ({len(errors)} errors)",
             notif_type="enrollment"
         )
 
-    return {"created": created, "errors": errors, "total_rows": ws.max_row - 1}
+    return {"created": created, "updated": updated, "errors": errors, "total_rows": ws.max_row - 1}

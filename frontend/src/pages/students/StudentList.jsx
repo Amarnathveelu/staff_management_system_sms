@@ -9,7 +9,8 @@ import {
     Upload,
     Plus,
     Trash2,
-    Search
+    Search,
+    Mail
 } from 'lucide-react';
 
 /* ─────────────────── Shared helpers ────────────────────── */
@@ -85,6 +86,12 @@ const AddStudentModal = ({ open, onClose, onSuccess }) => {
         mode: '',
         course_name: '',
         time: '',
+        duration: '',
+        actual_start_month: '',
+        actual_end_month: '',
+        github_url: '',
+        linkedin_url: '',
+        project_count: '',
         english: '',
         certificate_no: '',
         issue_date: '',
@@ -134,9 +141,10 @@ const AddStudentModal = ({ open, onClose, onSuccess }) => {
 
         // Optional string fields — send null instead of ""
         ['institute_name','work_experience','qualification','english',
-         'certificate_no'].forEach(k => {
+         'certificate_no','duration','actual_start_month','actual_end_month','github_url','linkedin_url'].forEach(k => {
             if (payload[k] === '') payload[k] = null;
         });
+        payload.project_count = form.project_count !== '' && form.project_count != null ? Number(form.project_count) : 0;
 
         // Time field — backend expects "HH:MM:SS" or null
         if (payload.time === '' || payload.time === null || payload.time === undefined) {
@@ -259,9 +267,15 @@ const AddStudentModal = ({ open, onClose, onSuccess }) => {
                                 <option>Embedded Systems</option>
                             </select>
                         </div>
-                        <Field label="Time" name="time" type="time" value={form.time} onChange={hc} required={false} />
+                        <Field label="Time" name="time" type="text" value={form.time} onChange={hc} required={false} placeholder="e.g. 11:00-1:00" />
+                        <Field label="Duration" name="duration" value={form.duration} onChange={hc} required={false} placeholder="e.g. MAR-24 - AUG-24" />
+                        <Field label="Actual Start Month" name="actual_start_month" value={form.actual_start_month} onChange={hc} required={false} placeholder="e.g. 01/12/2025" />
+                        <Field label="Actual End Month" name="actual_end_month" value={form.actual_end_month} onChange={hc} required={false} placeholder="e.g. April 2026" />
+                        <Field label="Github URL" name="github_url" value={form.github_url} onChange={hc} required={false} placeholder="https://github.com/..." />
+                        <Field label="LinkedIn URL" name="linkedin_url" value={form.linkedin_url} onChange={hc} required={false} placeholder="https://www.linkedin.com/in/..." />
+                        <Field label="Project Count" name="project_count" type="number" value={form.project_count} onChange={hc} required={false} placeholder="0" />
                         <div className="flex flex-col gap-1">
-                            <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">English</label>
+                            <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">English Class Taken</label>
                             <select name="english" value={form.english} onChange={hc} required={false}
                                 className="border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50 focus:bg-white transition">
                                 <option value="">Select</option>
@@ -354,6 +368,12 @@ const EditStudentModal = ({ open, student, onClose, onSuccess }) => {
         mode: '',
         course_name: '',
         time: '',
+        duration: '',
+        actual_start_month: '',
+        actual_end_month: '',
+        github_url: '',
+        linkedin_url: '',
+        project_count: '',
         english: '',
         certificate_no: '',
         issue_date: '',
@@ -385,6 +405,12 @@ const EditStudentModal = ({ open, student, onClose, onSuccess }) => {
                 mode: student.mode || '',
                 course_name: student.course_name || '',
                 time: student.time || '',
+                duration: student.duration || '',
+                actual_start_month: student.actual_start_month || '',
+                actual_end_month: student.actual_end_month || '',
+                github_url: student.github_url || '',
+                linkedin_url: student.linkedin_url || '',
+                project_count: student.project_count ?? '',
                 english: student.english || '',
                 certificate_no: student.certificate_no || '',
                 issue_date: student.issue_date || '',
@@ -424,9 +450,11 @@ const EditStudentModal = ({ open, student, onClose, onSuccess }) => {
             const payload = { ...form };
 
             // Optional string fields — send null instead of ""
-            ['institute_name', 'work_experience', 'qualification', 'english', 'certificate_no'].forEach(k => {
+            ['institute_name', 'work_experience', 'qualification', 'english', 'certificate_no',
+             'duration', 'actual_start_month', 'actual_end_month', 'github_url', 'linkedin_url'].forEach(k => {
                 if (payload[k] === '') payload[k] = null;
             });
+            payload.project_count = form.project_count !== '' && form.project_count != null ? Number(form.project_count) : 0;
 
             // Time field — format HH:MM:SS or null
             if (!payload.time) {
@@ -487,11 +515,11 @@ const EditStudentModal = ({ open, student, onClose, onSuccess }) => {
                         </div>
                     )}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <Field label="Name" name="name" value={form.name || ''} onChange={hc} placeholder="Arjun Sharma" />
-                        <Field label="Date of Birth" name="date_of_birth" type="date" value={form.date_of_birth || ''} onChange={hc} />
-                        <Field label="Mobile Number" name="mobile_no" type="tel" value={form.mobile_no || ''} onChange={hc} placeholder="+91 98765 43210" />
-                        <Field label="Email ID" name="email" type="email" value={form.email || ''} onChange={hc} placeholder="student@example.com" />
-                        <Field label="College / School Name" name="institute_name" value={form.institute_name || ''} onChange={hc} placeholder="St. Xavier's College" />
+                        <Field label="Name" name="name" value={form.name || ''} onChange={hc} required={false} placeholder="Arjun Sharma" />
+                        <Field label="Date of Birth" name="date_of_birth" type="date" value={form.date_of_birth || ''} onChange={hc} required={false} />
+                        <Field label="Mobile Number" name="mobile_no" type="tel" value={form.mobile_no || ''} onChange={hc} required={false} placeholder="+91 98765 43210" />
+                        <Field label="Email ID" name="email" type="email" value={form.email || ''} onChange={hc} required={false} placeholder="student@example.com" />
+                        <Field label="College / School Name" name="institute_name" value={form.institute_name || ''} onChange={hc} required={false} placeholder="St. Xavier's College" />
                         <div className="flex flex-col gap-1">
                             <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Work Experience</label>
                             <select name="work_experience" value={form.work_experience || ''} onChange={hc}
@@ -510,7 +538,7 @@ const EditStudentModal = ({ open, student, onClose, onSuccess }) => {
                         <Field label="Year of Completion" name="year_of_completion" type="number" value={form.year_of_completion || ''} onChange={hc} required={false} placeholder="2025" />
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <Field label="Joining Date" name="joining_date" type="date" value={form.joining_date || ''} onChange={hc} />
+                        <Field label="Joining Date" name="joining_date" type="date" value={form.joining_date || ''} onChange={hc} required={false} />
                         <div className="flex flex-col gap-1">
                             <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">Batch</label>
                             <select name="batch" value={form.batch || ''} onChange={hc}
@@ -544,9 +572,15 @@ const EditStudentModal = ({ open, student, onClose, onSuccess }) => {
                                 <option>Embedded Systems</option>
                             </select>
                         </div>
-                        <Field label="Time" name="time" type="time" value={form.time || ''} onChange={hc} required={false} />
+                        <Field label="Timing" name="time" type="text" value={form.time || ''} onChange={hc} required={false} placeholder="e.g. 11:00-1:00" />
+                        <Field label="Duration" name="duration" value={form.duration || ''} onChange={hc} required={false} placeholder="e.g. MAR-24 - AUG-24" />
+                        <Field label="Actual Start Month" name="actual_start_month" value={form.actual_start_month || ''} onChange={hc} required={false} placeholder="e.g. 01/12/2025" />
+                        <Field label="Actual End Month" name="actual_end_month" value={form.actual_end_month || ''} onChange={hc} required={false} placeholder="e.g. April 2026" />
+                        <Field label="Github URL" name="github_url" value={form.github_url || ''} onChange={hc} required={false} placeholder="https://github.com/..." />
+                        <Field label="LinkedIn URL" name="linkedin_url" value={form.linkedin_url || ''} onChange={hc} required={false} placeholder="https://www.linkedin.com/in/..." />
+                        <Field label="Project Count" name="project_count" type="number" value={form.project_count ?? ''} onChange={hc} required={false} placeholder="0" />
                         <div className="flex flex-col gap-1">
-                            <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">English</label>
+                            <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">English Class Taken</label>
                             <select name="english" value={form.english || ''} onChange={hc}
                                 className="border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 bg-slate-50 focus:bg-white transition">
                                 <option value="">Select</option>
@@ -640,7 +674,9 @@ const BulkUploadModal = ({ open, onClose, onSuccess }) => {
                 headers: { 'Content-Type': 'multipart/form-data' },
             });
             setResult(res.data);
-            if (res.data.created > 0) onSuccess();
+            if ((res.data.created > 0 || res.data.updated > 0) && (!res.data.errors || res.data.errors.length === 0)) {
+                onSuccess();
+            }
         } catch (err) {
             setError(err.response?.data?.detail || 'Upload failed');
         } finally { setLoading(false); }
@@ -666,7 +702,7 @@ const BulkUploadModal = ({ open, onClose, onSuccess }) => {
                     {error && <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">{error}</div>}
                     {result && (
                         <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-sm text-emerald-700">
-                            Created: {result.created} | Errors: {result.errors?.length || 0}
+                            Created: {result.created} | Updated: {result.updated || 0} | Errors: {result.errors?.length || 0}
                             {result.errors?.length > 0 && (
                                 <ul className="mt-2 list-disc list-inside text-red-600">
                                     {result.errors.map((e, i) => <li key={i}>{e}</li>)}
@@ -679,7 +715,7 @@ const BulkUploadModal = ({ open, onClose, onSuccess }) => {
                         <input type="file" accept=".xlsx,.xls" onChange={e => setFile(e.target.files[0])}
                             className="border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-700 bg-slate-50" />
                         <p className="text-xs text-slate-400">
-                            Columns: S.No, Name, Course, DOJ, Gmail, Batch, Timing, Mode, Major, Duration, Institution, Year of passing, DOB, Github, LinkedIn, Project Count, English Class Taken
+                            Columns: S.No, Name, Phone.No, Course, DOJ, Gmail, Batch, Timing, Mode, Major, Duration, Institution, Year of passing, DOB, Actual Start Month, Actual End Month, Github, LinkedIn, Project Count, Status, English Class Taken
                         </p>
                     </div>
                 </form>
@@ -714,8 +750,8 @@ const StudentList = () => {
     const [activeTab, setActiveTab] = useState('All');
     const [bulkUploadOpen, setBulkUploadOpen] = useState(false);
 
-    // Data Filters (default batchFilter is 'unassigned')
-    const [batchFilter, setBatchFilter] = useState('unassigned'); // 'unassigned' | 'assigned' | 'all'
+    // Data Filters (default batchFilter is 'all' so all students show)
+    const [batchFilter, setBatchFilter] = useState('all'); // 'unassigned' | 'assigned' | 'all'
     const [courseFilter, setCourseFilter] = useState('all');
     const [modeFilter, setModeFilter] = useState('all');
 
@@ -726,38 +762,16 @@ const StudentList = () => {
     const [assigning, setAssigning] = useState(false);
     const [assignMsg, setAssignMsg] = useState('');
 
-    const tabs = ['All', 'Current', 'Cancelled', 'Backlog', 'Completed'];
+    // Real-time Email Modal
+    const [emailModalOpen, setEmailModalOpen] = useState(false);
+    const [emailRecipients, setEmailRecipients] = useState([]);
+    const [emailSubject, setEmailSubject] = useState('');
+    const [emailMessage, setEmailMessage] = useState('');
+    const [emailAlsoNotify, setEmailAlsoNotify] = useState(true);
+    const [emailSending, setEmailSending] = useState(false);
+    const [emailFeedback, setEmailFeedback] = useState(null);
 
-    const STATUS_HIGHLIGHT_MAP = {
-        Current: {
-            wrapper: 'bg-emerald-50/90 border border-emerald-200 border-l-4 border-l-emerald-500',
-            avatar: 'bg-emerald-600 text-white',
-            name: 'text-emerald-950',
-            dot: 'bg-emerald-500',
-            label: 'text-emerald-700',
-        },
-        Completed: {
-            wrapper: 'bg-blue-50/90 border border-blue-200 border-l-4 border-l-blue-500',
-            avatar: 'bg-blue-600 text-white',
-            name: 'text-blue-950',
-            dot: 'bg-blue-500',
-            label: 'text-blue-700',
-        },
-        Backlog: {
-            wrapper: 'bg-amber-50/90 border border-amber-200 border-l-4 border-l-amber-500',
-            avatar: 'bg-amber-500 text-white',
-            name: 'text-amber-950',
-            dot: 'bg-amber-500',
-            label: 'text-amber-700',
-        },
-        Cancelled: {
-            wrapper: 'bg-rose-50/90 border border-rose-200 border-l-4 border-l-rose-500',
-            avatar: 'bg-rose-600 text-white',
-            name: 'text-rose-950',
-            dot: 'bg-rose-500',
-            label: 'text-rose-700',
-        },
-    };
+    const tabs = ['All', 'Current', 'Cancelled', 'Backlog', 'Completed'];
 
     const fetchStudents = useCallback(async (query, status) => {
         setLoading(true);
@@ -872,6 +886,45 @@ const StudentList = () => {
         }
     };
 
+    const handleOpenEmailModal = (singleStudent = null) => {
+        const list = singleStudent
+            ? [singleStudent]
+            : students.filter((s) => selectedIds.includes(s.id));
+        if (list.length === 0) {
+            alert('Please select at least one student using the checkboxes in the table.');
+            return;
+        }
+        setEmailRecipients(list.map((s) => ({ name: s.name, email: s.email, user_id: s.user_id })));
+        setEmailSubject('');
+        setEmailMessage('');
+        setEmailFeedback(null);
+        setEmailModalOpen(true);
+    };
+
+    const handleSendEmail = async (e) => {
+        e.preventDefault();
+        setEmailSending(true);
+        setEmailFeedback(null);
+        try {
+            const res = await api.post('/notifications/send-email', {
+                recipients: emailRecipients,
+                subject: emailSubject,
+                message: emailMessage,
+                also_notify: emailAlsoNotify,
+            });
+            setEmailFeedback({ type: 'success', data: res.data });
+            setAssignMsg(`Email sent to ${res.data.sent_count} student(s)!`);
+            setTimeout(() => setAssignMsg(''), 5000);
+        } catch (err) {
+            setEmailFeedback({
+                type: 'error',
+                message: err.response?.data?.detail || 'Failed to send email',
+            });
+        } finally {
+            setEmailSending(false);
+        }
+    };
+
     if (addOpen) {
         return <AddStudentModal open={addOpen} onClose={() => setAddOpen(false)} onSuccess={() => { setAddOpen(false); fetchStudents('', activeTab); }} />;
     }
@@ -880,6 +933,90 @@ const StudentList = () => {
     }
     if (bulkUploadOpen) {
         return <BulkUploadModal open={bulkUploadOpen} onClose={() => setBulkUploadOpen(false)} onSuccess={() => { setBulkUploadOpen(false); fetchStudents('', activeTab); }} />;
+    }
+    if (emailModalOpen) {
+        return (
+            <div className="w-full min-h-[calc(100vh-5rem)] flex flex-col">
+                <div className="bg-white rounded-2xl border border-slate-200 shadow-sm w-full flex-1 flex flex-col overflow-hidden">
+                    <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 shrink-0">
+                        <div className="flex items-center gap-2.5">
+                            <div className="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center">
+                                <Mail className="w-4 h-4" />
+                            </div>
+                            <div>
+                                <h2 className="text-lg font-bold text-[#0B192C]">Send Real-Time Email to Students</h2>
+                                <p className="text-slate-500 text-xs mt-0.5">{emailRecipients.length} recipient(s) selected</p>
+                            </div>
+                        </div>
+                        <button onClick={() => setEmailModalOpen(false)} className="px-3 py-1.5 hover:bg-slate-100 rounded-xl text-slate-500 hover:text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
+                            <X className="w-4 h-4" /> Back
+                        </button>
+                    </div>
+                    <form id="send-student-email-form" onSubmit={handleSendEmail} className="flex-1 overflow-y-auto px-6 py-5 space-y-4 text-xs">
+                        {emailFeedback?.type === 'error' && (
+                            <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">{emailFeedback.message}</div>
+                        )}
+                        {emailFeedback?.type === 'success' && (
+                            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-sm text-emerald-700">
+                                Sent: {emailFeedback.data.sent_count} | Skipped: {emailFeedback.data.skipped?.length || 0} | Failed: {emailFeedback.data.failed?.length || 0}
+                            </div>
+                        )}
+                        <div>
+                            <label className="block font-semibold text-slate-700 mb-1.5">Recipients</label>
+                            <div className="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto p-2.5 bg-slate-50 rounded-xl border border-slate-200">
+                                {emailRecipients.map((r, idx) => (
+                                    <span key={idx} className={`px-2.5 py-1 rounded-full text-[11px] font-medium border ${
+                                        !r.email || r.email.endsWith('@noemail.zhahi.local')
+                                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                            : 'bg-white text-slate-700 border-slate-200'
+                                    }`}>
+                                        {r.name} ({r.email || 'no email'})
+                                    </span>
+                                ))}
+                            </div>
+                        </div>
+                        <div>
+                            <label className="block font-semibold text-slate-700 mb-1.5">Subject <span className="text-rose-500">*</span></label>
+                            <input
+                                type="text"
+                                required
+                                value={emailSubject}
+                                onChange={(e) => setEmailSubject(e.target.value)}
+                                placeholder="e.g. Important Class & Batch Update"
+                                className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            />
+                        </div>
+                        <div>
+                            <label className="block font-semibold text-slate-700 mb-1.5">Message <span className="text-rose-500">*</span> <span className="text-slate-400 font-normal">(Use {'{{name}}'} for personalization)</span></label>
+                            <textarea
+                                required
+                                rows={6}
+                                value={emailMessage}
+                                onChange={(e) => setEmailMessage(e.target.value)}
+                                placeholder="Hi {{name}},&#10;&#10;Write your message here..."
+                                className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                            />
+                        </div>
+                        <label className="flex items-center gap-2 text-xs text-slate-700 font-medium">
+                            <input
+                                type="checkbox"
+                                checked={emailAlsoNotify}
+                                onChange={(e) => setEmailAlsoNotify(e.target.checked)}
+                                className="w-4 h-4 rounded border-slate-300 text-indigo-600"
+                            />
+                            Also send in-app notification to student portal
+                        </label>
+                    </form>
+                    <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-100 bg-slate-50/50 shrink-0">
+                        <button type="button" onClick={() => setEmailModalOpen(false)} className="px-5 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-100 transition cursor-pointer">Cancel</button>
+                        <button type="submit" form="send-student-email-form" disabled={emailSending} className="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-md transition disabled:opacity-60 inline-flex items-center gap-2 cursor-pointer">
+                            <Mail className="w-4 h-4" />
+                            {emailSending ? 'Sending...' : 'Send Email'}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        );
     }
     if (assignModalOpen) {
         return (
@@ -961,31 +1098,13 @@ const StudentList = () => {
             </div>
 
             {/* Status Tabs */}
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-                <div className="flex gap-1 bg-slate-100 rounded-xl p-1 overflow-x-auto">
-                    {tabs.map(tab => (
-                        <button key={tab} onClick={() => setActiveTab(tab)}
-                            className={`px-4 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap cursor-pointer ${activeTab === tab ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
-                            {tab}
-                        </button>
-                    ))}
-                </div>
-                {activeTab === 'All' && (
-                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold px-1">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            <span className="w-2 h-2 rounded-full bg-emerald-500" /> Current
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                            <span className="w-2 h-2 rounded-full bg-blue-500" /> Completed
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                            <span className="w-2 h-2 rounded-full bg-amber-500" /> Backlog
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
-                            <span className="w-2 h-2 rounded-full bg-rose-500" /> Cancelled
-                        </span>
-                    </div>
-                )}
+            <div className="flex gap-1 bg-slate-100 rounded-xl p-1 mb-4 overflow-x-auto">
+                {tabs.map(tab => (
+                    <button key={tab} onClick={() => setActiveTab(tab)}
+                        className={`px-4 py-2 rounded-lg text-sm font-medium transition whitespace-nowrap ${activeTab === tab ? 'bg-white text-indigo-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}`}>
+                        {tab}
+                    </button>
+                ))}
             </div>
 
             {assignMsg && (
@@ -1040,6 +1159,14 @@ const StudentList = () => {
                     )}
                     <button
                         type="button"
+                        onClick={() => handleOpenEmailModal(null)}
+                        className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-sm transition cursor-pointer inline-flex items-center gap-1.5"
+                    >
+                        <Mail className="w-3.5 h-3.5" />
+                        Send Mail {selectedIds.length > 0 ? `(${selectedIds.length})` : ''}
+                    </button>
+                    <button
+                        type="button"
                         onClick={handleOpenAssign}
                         className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-sm transition cursor-pointer"
                     >
@@ -1051,10 +1178,10 @@ const StudentList = () => {
             {/* Table */}
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
                 <div className="overflow-x-auto">
-                    <table className="w-full text-left border-collapse" style={{ minWidth: '1080px' }}>
+                    <table className="w-full text-left border-collapse" style={{ minWidth: '2200px' }}>
                         <thead>
                             <tr className="bg-slate-50/90 border-b border-slate-200/80">
-                                <th className="px-4 py-3.5 w-11 text-center">
+                                <th className="px-3 py-3.5 w-11 text-center">
                                     <input
                                         type="checkbox"
                                         checked={allVisibleSelected}
@@ -1063,21 +1190,26 @@ const StudentList = () => {
                                         title="Select all visible students"
                                     />
                                 </th>
-                                {['Name', 'Mobile Number', 'Course Name', 'Batch', 'Mode', 'Status', 'Fees', 'Joining Date', 'Actions'].map(h => (
-                                    <th key={h} className={`text-[11px] font-bold text-slate-500 uppercase tracking-wider px-4 py-3.5 whitespace-nowrap ${h === 'Actions' ? 'text-right' : 'text-left'}`}>{h}</th>
+                                {[
+                                    'S.No', 'Name', 'Phone.No', 'Course', 'DOJ', 'Gmail', 'Batch', 'Timing',
+                                    'Mode', 'Major', 'Duration', 'Institution', 'Year of passing', 'DOB',
+                                    'Actual Start Month', 'Actual End Month', 'Github', 'LinkedIn',
+                                    'Project Count', 'Status', 'English Class Taken', 'Actions'
+                                ].map(h => (
+                                    <th key={h} className={`text-[11px] font-bold text-slate-500 uppercase tracking-wider px-3 py-3.5 whitespace-nowrap ${h === 'Actions' ? 'text-right' : 'text-left'}`}>{h}</th>
                                 ))}
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-slate-100">
+                        <tbody className="divide-y divide-slate-100 text-xs">
                             {loading ? (
-                                <tr><td colSpan={10} className="py-16 text-center text-slate-400">
+                                <tr><td colSpan={23} className="py-16 text-center text-slate-400">
                                     <div className="flex items-center justify-center gap-2">
                                         <span className="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
                                         Loading students...
                                     </div>
                                 </td></tr>
                             ) : filtered.length === 0 ? (
-                                <tr><td colSpan={10} className="py-16 text-center">
+                                <tr><td colSpan={23} className="py-16 text-center">
                                     <div className="flex flex-col items-center gap-3">
                                         <div className="w-16 h-16 rounded-2xl bg-slate-100 flex items-center justify-center text-slate-400">
                                             <GraduationCap className="w-8 h-8" />
@@ -1090,12 +1222,12 @@ const StudentList = () => {
                                 const displayName = s.name || `${s.user?.first_name || ''} ${s.user?.last_name || ''}`.trim() || '—';
                                 const isChecked = selectedIds.includes(s.id);
                                 const unassigned = isStudentUnassigned(s);
-                                const statusKey = s.status || 'Current';
-                                const highlight = STATUS_HIGHLIGHT_MAP[statusKey] || STATUS_HIGHLIGHT_MAP.Current;
+                                const githubHref = s.github_url ? (s.github_url.startsWith('http') ? s.github_url : `https://${s.github_url}`) : null;
+                                const linkedinHref = s.linkedin_url ? (s.linkedin_url.startsWith('http') ? s.linkedin_url : `https://${s.linkedin_url}`) : null;
 
                                 return (
                                     <tr key={s.id} className={`hover:bg-indigo-50/40 transition-colors ${isChecked ? 'bg-indigo-50/50' : idx % 2 !== 0 ? 'bg-slate-50/40' : 'bg-white'}`}>
-                                        <td className="px-4 py-3.5 text-center">
+                                        <td className="px-3 py-3 text-center">
                                             <input
                                                 type="checkbox"
                                                 checked={isChecked}
@@ -1103,59 +1235,68 @@ const StudentList = () => {
                                                 className="w-4 h-4 rounded border-slate-300 text-indigo-600 cursor-pointer align-middle"
                                             />
                                         </td>
-                                        <td className="px-4 py-3">
-                                            <div className={`flex items-center gap-3 min-w-[215px] px-3 py-2 rounded-xl transition ${highlight.wrapper}`}>
-                                                <div className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold shrink-0 shadow-2xs ${highlight.avatar}`}>
-                                                    {(displayName[0] || '?').toUpperCase()}
-                                                </div>
-                                                <div className="min-w-0 flex-1">
-                                                    <div className="flex items-center gap-1.5">
-                                                        <span className={`w-2 h-2 rounded-full shrink-0 ${highlight.dot}`} title={`Status: ${statusKey}`} />
-                                                        <p className={`font-bold text-sm truncate max-w-[165px] ${highlight.name}`} title={`${displayName} (${statusKey})`}>
-                                                            {displayName}
-                                                        </p>
-                                                    </div>
-                                                    <p className="text-[11px] text-slate-500 truncate max-w-[180px]" title={s.email}>{s.email}</p>
-                                                </div>
-                                            </div>
-                                        </td>
-                                        <td className="px-4 py-3.5 text-sm text-slate-600 whitespace-nowrap font-mono text-xs">{s.mobile_no || '—'}</td>
-                                        <td className="px-4 py-3.5 text-sm text-slate-700">
-                                            <span className="block truncate max-w-[200px] font-medium" title={s.course_name}>{s.course_name || '—'}</span>
-                                        </td>
-                                        <td className="px-4 py-3.5 whitespace-nowrap">
+                                        <td className="px-3 py-3 text-slate-500 font-semibold whitespace-nowrap">{idx + 1}</td>
+                                        <td className="px-3 py-3 font-semibold text-slate-800 whitespace-nowrap">{displayName}</td>
+                                        <td className="px-3 py-3 text-slate-600 whitespace-nowrap font-mono">{s.mobile_no || '—'}</td>
+                                        <td className="px-3 py-3 text-slate-700 whitespace-nowrap font-medium">{s.course_name || '—'}</td>
+                                        <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{s.joining_date || '—'}</td>
+                                        <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{s.email || '—'}</td>
+                                        <td className="px-3 py-3 whitespace-nowrap">
                                             {unassigned ? (
-                                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-500">
+                                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500">
                                                     Unassigned
                                                 </span>
                                             ) : (
-                                                <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
                                                     {s.batch}
                                                 </span>
                                             )}
                                         </td>
-                                        <td className="px-4 py-3.5 text-xs font-medium text-slate-600 whitespace-nowrap">{s.mode || '—'}</td>
-                                        <td className="px-4 py-3.5 whitespace-nowrap">
-                                            <span className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold ${s.status === 'Current' ? 'bg-emerald-100 text-emerald-700' : s.status === 'Cancelled' ? 'bg-red-100 text-red-600' : s.status === 'Backlog' ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'}`}>
+                                        <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{s.time || '—'}</td>
+                                        <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{s.mode || '—'}</td>
+                                        <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{s.qualification || '—'}</td>
+                                        <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{s.duration || '—'}</td>
+                                        <td className="px-3 py-3 text-slate-600 whitespace-nowrap max-w-[220px] truncate" title={s.institute_name || ''}>{s.institute_name || '—'}</td>
+                                        <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{s.year_of_completion || '—'}</td>
+                                        <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{s.date_of_birth || '—'}</td>
+                                        <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{s.actual_start_month || '—'}</td>
+                                        <td className="px-3 py-3 text-slate-600 whitespace-nowrap">{s.actual_end_month || '—'}</td>
+                                        <td className="px-3 py-3 whitespace-nowrap max-w-[180px] truncate">
+                                            {githubHref ? (
+                                                <a href={githubHref} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline" title={s.github_url}>
+                                                    {s.github_url}
+                                                </a>
+                                            ) : '—'}
+                                        </td>
+                                        <td className="px-3 py-3 whitespace-nowrap max-w-[180px] truncate">
+                                            {linkedinHref ? (
+                                                <a href={linkedinHref} target="_blank" rel="noopener noreferrer" className="text-indigo-600 hover:underline" title={s.linkedin_url}>
+                                                    {s.linkedin_url}
+                                                </a>
+                                            ) : '—'}
+                                        </td>
+                                        <td className="px-3 py-3 text-slate-700 font-semibold whitespace-nowrap text-center">{s.project_count ?? 0}</td>
+                                        <td className="px-3 py-3 whitespace-nowrap">
+                                            <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${s.status === 'Current' ? 'bg-emerald-100 text-emerald-700' : s.status === 'Cancelled' ? 'bg-red-100 text-red-600' : s.status === 'Backlog' ? 'bg-amber-100 text-amber-700' : 'bg-blue-100 text-blue-700'}`}>
                                                 {s.status || 'Current'}
                                             </span>
                                         </td>
-                                        <td className="px-4 py-3.5 text-xs whitespace-nowrap">
-                                            <div className="font-semibold text-slate-700">₹{(s.total_fees || 0).toLocaleString()}</div>
-                                            {(s.pending_fees || 0) > 0 && <div className="text-rose-600 font-medium">Due: ₹{s.pending_fees.toLocaleString()}</div>}
-                                        </td>
-                                        <td className="px-4 py-3.5 text-xs text-slate-500 whitespace-nowrap">{s.joining_date || '—'}</td>
-                                        <td className="px-4 py-3.5 whitespace-nowrap">
+                                        <td className="px-3 py-3 text-slate-600 whitespace-nowrap text-center">{s.english || '—'}</td>
+                                        <td className="px-3 py-3 whitespace-nowrap">
                                             <div className="flex items-center justify-end gap-1">
+                                                <button onClick={() => handleOpenEmailModal(s)} title="Send Email"
+                                                    className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer">
+                                                    <Mail className="w-4 h-4" />
+                                                </button>
                                                 <button onClick={() => setEditStudent(s)} title="Edit"
-                                                    className="p-2 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer">
+                                                    className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition cursor-pointer">
                                                     <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                                                     </svg>
                                                 </button>
                                                 {isSuperAdmin && (
                                                     <button onClick={() => handleDelete(s.id, displayName)} title="Delete"
-                                                        className="p-2 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer">
+                                                        className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer">
                                                         <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                                                         </svg>

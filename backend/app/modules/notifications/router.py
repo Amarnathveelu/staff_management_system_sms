@@ -3,8 +3,10 @@ from sqlalchemy.orm import Session
 from uuid import UUID
 from app.db.database import get_db
 from app.modules.auth.models import User
-from app.api.dependencies import get_current_user
+from app.api.dependencies import get_current_user, require_roles
 from app.modules.notifications import schemas, services
+from app.modules.notifications.models import Notification
+from app.core.email import send_real_time_email, is_smtp_configured
 
 router = APIRouter()
 
@@ -38,3 +40,64 @@ def mark_all_read(
 ):
     count = services.mark_all_read(db, current_user.id)
     return {"message": f"{count} notifications marked as read"}
+
+
+@router.get("/email-status")
+def email_status(
+    current_user: User = Depends(require_roles(["SuperAdmin", "Admin", "Staff", "HR"])),
+):
+    return {"configured": is_smtp_configured()}
+
+
+@router.post("/send-email")
+def send_email_to_recipients(
+    body: dict,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_roles(["SuperAdmin", "Admin", "Staff", "HR"])),
+):
+    recipients = body.get("recipients") or []
+    subject = (body.get("subject") or "").strip()
+    message = (body.get("message") or "").strip()
+    also_notify = body.get("also_notify", True)
+
+    if not recipients:
+        raise HTTPException(status_code=400, detail="Please select at least one recipient")
+    if not subject or not message:
+        raise HTTPException(status_code=400, detail="Subject and message are required")
+
+    result = send_real_time_email(recipients=recipients, subject=subject, body=message)
+
+    if also_notify:
+        notified = 0
+        for r in recipients:
+            uid_str = r.get("user_id")
+            if uid_str:
+                try:
+                    uid = UUID(str(uid_str))
+                    db.add(Notification(
+                        user_id=uid,
+                        title=subject,
+                        message=message,
+                        type="email",
+                        is_read=False,
+                    ))
+                    notified += 1
+                except ValueError:
+                    pass
+            else:
+                email = (r.get("email") or "").strip()
+                if email:
+                    u = db.query(User).filter(User.email == email).first()
+                    if u:
+                        db.add(Notification(
+                            user_id=u.id,
+                            title=subject,
+                            message=message,
+                            type="email",
+                            is_read=False,
+                        ))
+                        notified += 1
+        if notified > 0:
+            db.commit()
+
+    return result

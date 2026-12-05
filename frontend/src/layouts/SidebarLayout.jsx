@@ -18,7 +18,6 @@ import {
     CalendarDays,
     CheckSquare,
     ShieldCheck,
-    UserCheck,
     Briefcase,
     Sparkles,
     FileBarChart,
@@ -44,10 +43,9 @@ const menuItems = [
         items: [
             { text: 'Counseling', icon: PhoneCall, path: '/counseling', adminOnly: true },
             { text: 'Admissions', icon: UserPlus, path: '/admissions', adminOnly: true },
-            { text: 'Students', icon: GraduationCap, path: '/students', adminOnly: true },
-            { text: 'Internships', icon: Building2, path: '/internships', adminOnly: true },
+            { text: 'Students', icon: GraduationCap, path: '/students' },
+            { text: 'Internships', icon: Building2, path: '/internships' },
             { text: 'Staff', icon: Users, path: '/staff', adminOnly: true },
-            { text: 'HR Management', icon: UserCheck, path: '/hr-management', adminOnly: true },
             { text: 'Courses', icon: BookOpen, path: '/courses', adminOnly: true },
             { text: 'Batches', icon: Layers, path: '/batches' },
         ]
@@ -240,7 +238,7 @@ const SidebarLayout = ({ children }) => {
     );
 
     return (
-        <div className="flex h-dvh bg-[#F8FAFC] overflow-hidden font-sans">
+        <div className="flex h-screen bg-[#F8FAFC] overflow-hidden font-sans">
             {/* Desktop Sidebar */}
             <aside className="hidden md:flex w-64 flex-col flex-shrink-0 shadow-lg z-20">
                 {renderSidebarContent()}
@@ -259,24 +257,24 @@ const SidebarLayout = ({ children }) => {
             {/* Main Area */}
             <div className="flex-1 flex flex-col overflow-hidden min-w-0">
                 {/* Top Bar */}
-                <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between gap-3 px-4 sm:px-6 flex-shrink-0 z-30 relative">
-                    <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 flex-shrink-0 z-10">
+                    <div className="flex items-center gap-4">
                         <button
-                            className="md:hidden p-2 rounded-lg hover:bg-slate-100 text-slate-600 cursor-pointer shrink-0"
+                            className="md:hidden p-2 rounded-lg hover:bg-slate-100 text-slate-600 cursor-pointer"
                             onClick={() => setSidebarOpen(true)}
                         >
                             <Menu className="w-5 h-5" />
                         </button>
-                        <div className="min-w-0">
+                        <div>
                             <div className="flex items-center gap-2">
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-900 border border-blue-200 shrink-0">
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-50 text-blue-900 border border-blue-200">
                                     {user?.role?.name || 'Staff'}
                                 </span>
-                                <h1 className="text-slate-800 font-bold text-sm sm:text-base leading-tight truncate">
+                                <h1 className="text-slate-800 font-bold text-sm sm:text-base leading-tight">
                                     {menuItems.flatMap(g => g.items.filter(i => !i.adminOnly || isAdmin)).find(m => isActive(m.path))?.text || 'Zhahi Tech Training'}
                                 </h1>
                             </div>
-                            <p className="text-slate-400 text-[11px] mt-0.5 hidden sm:block">
+                            <p className="text-slate-400 text-[11px] mt-0.5">
                                 {new Date().toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
                             </p>
                         </div>
@@ -293,7 +291,7 @@ const SidebarLayout = ({ children }) => {
                                 )}
                             </button>
                             {notifOpen && (
-                                <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] sm:w-96 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden z-50 max-h-[70vh] flex flex-col">
+                                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden z-50 max-h-[70vh] flex flex-col">
                                     <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 bg-slate-50">
                                         <p className="text-xs font-bold text-slate-800 uppercase tracking-wider">Admin Notifications</p>
                                         {unreadCount > 0 && (

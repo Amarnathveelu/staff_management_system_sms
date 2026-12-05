@@ -11,7 +11,6 @@ import InternLogin from './pages/InternLogin';
 import Dashboard from './pages/Dashboard';
 import StudentList from './pages/students/StudentList';
 import StaffList from './pages/staff/StaffList';
-import HRManagement from './pages/hr/HRManagement';
 import CourseList from './pages/courses/CourseList';
 import BatchList from './pages/batches/BatchList';
 import Attendance from './pages/Attendance';
@@ -210,7 +209,6 @@ function AppRoutes() {
                 <Route path="/students" element={<StudentList />} />
                 <Route path="/internships" element={<InternshipManagement />} />
                 <Route path="/staff" element={<StaffList />} />
-                <Route path="/hr-management" element={<HRManagement />} />
                 <Route path="/courses" element={<CourseList />} />
                 <Route path="/batches" element={<BatchList />} />
                 <Route path="/attendance" element={<Attendance />} />
@@ -280,6 +278,8 @@ function AppRoutes() {
                 <Route path="/hr/dashboard" element={<HRPlacements />} />
                 <Route path="/hr/recordings" element={<HRRecordings />} />
                 <Route path="/hr/placements" element={<HRPlacements />} />
+                <Route path="/hr/students" element={<StudentList />} />
+                <Route path="/hr/internships" element={<InternshipManagement />} />
                 <Route path="/hr/counseling" element={<CounselingManagement />} />
                 <Route path="/hr/jobs" element={<HRPlacements />} />
                 <Route path="/hr/applicants" element={<HRPlacements />} />

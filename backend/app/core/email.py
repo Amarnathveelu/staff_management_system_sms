@@ -1,68 +1,94 @@
-import html
-import logging
 import smtplib
 from email.message import EmailMessage
-from typing import Tuple
-
+from typing import List, Optional
+from fastapi import HTTPException
 from app.core.config import settings
-
-logger = logging.getLogger(__name__)
 
 
 def is_smtp_configured() -> bool:
-    return bool(settings.SMTP_HOST and settings.SMTP_USER and settings.SMTP_PASSWORD)
+    return bool((settings.SMTP_USER or "").strip() and (settings.SMTP_PASSWORD or "").strip())
 
 
-def send_realtime_email(recipient_email: str, subject: str, body_text: str) -> Tuple[bool, str]:
+def send_real_time_email(
+    recipients: List[dict],
+    subject: str,
+    body: str,
+    html_body: Optional[str] = None,
+) -> dict:
     """
-    Send a real-time email via SMTP to the student's/applicant's email address.
-    Returns (sent_ok, status_message). Never raises so DB commits are never blocked
-    if SMTP credentials are not yet configured in .env.
+    Send real-time emails via SMTP to a list of recipients:
+    recipients: [{"name": "...", "email": "..."}]
     """
     if not is_smtp_configured():
-        logger.info("SMTP not configured; email to %s logged in DB only.", recipient_email)
-        return False, "SMTP not configured (logged in DB)"
+        raise HTTPException(
+            status_code=400,
+            detail="SMTP email is not configured. Please set SMTP_USER and SMTP_PASSWORD (Gmail App Password) in backend/.env and restart the backend.",
+        )
 
-    from_email = settings.SMTP_FROM_EMAIL or settings.SMTP_USER
-    msg = EmailMessage()
-    msg["Subject"] = subject
-    msg["From"] = f"{settings.SMTP_FROM_NAME} <{from_email}>"
-    msg["To"] = recipient_email
-    msg.set_content(body_text)
+    from_email = (settings.SMTP_FROM_EMAIL or settings.SMTP_USER).strip()
+    from_header = f"{settings.SMTP_FROM_NAME} <{from_email}>" if settings.SMTP_FROM_NAME else from_email
 
-    escaped_body = html.escape(body_text).replace("\n", "<br/>")
-    html_content = f"""<!DOCTYPE html>
-<html>
-<body style="font-family: Inter, Arial, sans-serif; background:#f8fafc; padding:24px; color:#0f172a;">
-  <div style="max-width:600px; margin:0 auto; background:#ffffff; border-radius:16px; border:1px solid #e2e8f0; overflow:hidden;">
-    <div style="background:#0B192C; color:#ffffff; padding:20px 24px;">
-      <h2 style="margin:0; font-size:18px;">Zhahi Tech Training</h2>
-      <p style="margin:4px 0 0; font-size:12px; color:#93c5fd;">Official Notification</p>
-    </div>
-    <div style="padding:24px; font-size:14px; line-height:1.6;">
-      {escaped_body}
-    </div>
-    <div style="background:#f1f5f9; padding:14px 24px; font-size:11px; color:#64748b;">
-      Zhahi Tech Training, Bungalowmedu, Theni, Tamil Nadu 625531
-    </div>
-  </div>
-</body>
-</html>"""
-    msg.add_alternative(html_content, subtype="html")
+    valid_targets = []
+    skipped = []
+    seen = set()
+
+    for r in recipients:
+        email = (r.get("email") or "").strip()
+        name = (r.get("name") or "").strip()
+        if not email or "@" not in email or email.endswith("@noemail.zhahi.local"):
+            skipped.append({"name": name, "email": email, "reason": "No valid email address"})
+            continue
+        if email.lower() in seen:
+            continue
+        seen.add(email.lower())
+        valid_targets.append({"name": name, "email": email})
+
+    if not valid_targets:
+        raise HTTPException(
+            status_code=400,
+            detail="None of the selected recipients have a valid email address.",
+        )
+
+    sent_to = []
+    failed = []
 
     try:
         if settings.SMTP_PORT == 465:
-            with smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
-                server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
-                server.send_message(msg)
+            server = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=20)
         else:
-            with smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15) as server:
-                if settings.SMTP_USE_TLS:
-                    server.starttls()
-                server.login(settings.SMTP_USER, settings.SMTP_PASSWORD)
+            server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=20)
+            if settings.SMTP_USE_TLS:
+                server.starttls()
+
+        server.login(settings.SMTP_USER.strip(), settings.SMTP_PASSWORD.strip())
+
+        for target in valid_targets:
+            try:
+                msg = EmailMessage()
+                msg["Subject"] = subject
+                msg["From"] = from_header
+                msg["To"] = target["email"]
+                personalized_body = body.replace("{{name}}", target["name"] or "Student")
+                msg.set_content(personalized_body)
+                if html_body:
+                    msg.add_alternative(html_body.replace("{{name}}", target["name"] or "Student"), subtype="html")
                 server.send_message(msg)
-        logger.info("Real-time email sent to %s (%s)", recipient_email, subject)
-        return True, "Sent via SMTP"
+                sent_to.append(target["email"])
+            except Exception as exc:
+                failed.append({"email": target["email"], "error": str(exc)})
+
+        server.quit()
+    except smtplib.SMTPAuthenticationError:
+        raise HTTPException(
+            status_code=400,
+            detail="SMTP authentication failed. Check SMTP_USER and SMTP_PASSWORD (use a Gmail App Password, not your regular password).",
+        )
     except Exception as exc:
-        logger.warning("Failed to send SMTP email to %s: %s", recipient_email, exc)
-        return False, f"SMTP error: {exc}"
+        raise HTTPException(status_code=500, detail=f"Failed to connect to SMTP server: {str(exc)}")
+
+    return {
+        "sent_count": len(sent_to),
+        "sent_to": sent_to,
+        "skipped": skipped,
+        "failed": failed,
+    }
